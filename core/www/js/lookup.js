@@ -435,7 +435,7 @@
         const whole = win.start === 0 && win.end === q.sentence.length;
         const an = await OFF.analyze(q.sentence.slice(win.start, win.end), q.src, q.tgt);
         if (whole && an.t) { res.sentenceT = an.t; cachePut('st|' + q.src + '|' + q.tgt + '|' + q.sentence, an.t); }
-        const inCtx = tidyGloss(OFF.meaningOf(an, q.wStart - win.start, q.wEnd - win.start), q.word, q.tgt);
+        const inCtx = tidyGloss(OFF.meaningOf(an, q.wStart - win.start, q.wEnd - win.start, q.tgt), q.word, q.tgt);
         if (inCtx) { res.context = { state: 'done', text: inCtx, kind: 'context' }; res.error = null; emit(); }
         let lit = '';
         try { lit = tidyGloss(await OFF.alone(q.word, q.src, q.tgt), q.word, q.tgt); } catch (_) { lit = ''; }

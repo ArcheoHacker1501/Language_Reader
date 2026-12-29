@@ -22,8 +22,10 @@ What to know about it:
 - The models are small. They are good at ordinary sentences and weaker with names, rare words and
   very long sentences; the online services and the AI engine remain available.
 - The meaning of a single word is read from how the model lines the two sentences up. That works
-  well between languages with a similar word order and less well for Japanese, where a word often
-  comes back with a neighbour attached.
+  well between languages with a similar word order and less well for books in Japanese, where a
+  word often comes back with a neighbour attached. When the meanings are in Chinese or Japanese,
+  which are written without spaces, the engine cannot mark single words at all: the card then
+  shows the word translated on its own, next to the translated sentence.
 - The dictionary entry (several senses, dictionary form) still comes from Wiktionary and needs a
   connection.
 

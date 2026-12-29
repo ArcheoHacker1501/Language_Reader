@@ -408,8 +408,11 @@
   }
 
   const EDGE = /^[\s"'“”„«»‹›(\[{,.;:!?¿¡…–—-]+|[\s"'“”„«»‹›)\]},.;:!?…–—-]+$/g;
-  /** What the words between a and z of the sentence became in the translation ('' when unknown). */
-  function meaningOf(an, a, z) {
+  /** What the words between a and z of the sentence became in the translation ('' when unknown).
+   *  tgt is the language of the translation: in text written without spaces (Chinese, Japanese) the
+   *  engine cannot mark single words, it hangs a whole clause on one of them, so nothing is given. */
+  function meaningOf(an, a, z, tgt) {
+    if (tgt && (LR.langs.get(tgt) || {}).cjk) return '';
     const want = new Set();
     an.w.forEach((t, k) => { if (t[0] < z && t[1] > a) want.add(k); });
     if (!want.size) return '';
