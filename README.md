@@ -17,7 +17,7 @@ Your books stay on your device.
 - **macOS, Apple silicon:** [Language-Reader-2.0.0-mac-arm64.dmg](https://github.com/ArcheoHacker1501/Language_Reader/releases/download/Language_Reader_2.0.0/Language-Reader-2.0.0-mac-arm64.dmg)
 - **macOS, Intel:** [Language-Reader-2.0.0-mac-x64.dmg](https://github.com/ArcheoHacker1501/Language_Reader/releases/download/Language_Reader_2.0.0/Language-Reader-2.0.0-mac-x64.dmg)
 - **iPhone and iPad:** [Language-Reader-2.0.0-ios-unsigned.ipa](https://github.com/ArcheoHacker1501/Language_Reader/releases/download/Language_Reader_2.0.0/Language-Reader-2.0.0-ios-unsigned.ipa)
-  (unsigned: it has to be signed before it can be installed, see [ios/README.md](ios/README.md))
+  (unsigned, it cannot be installed by tapping it: see [Installing on iPhone and iPad](#installing-on-iphone-and-ipad))
 
 Earlier versions are on the [releases page](https://github.com/ArcheoHacker1501/Language_Reader/releases).
 
@@ -63,6 +63,56 @@ Your books, notes and saved words never leave the device. The only thing sent ou
 tap and the sentence around it, to the service you chose. With a language pack the sentence is
 translated on the device; only the word itself still goes to Wiktionary for its dictionary entry,
 and that can be switched off. There are no accounts, ads or statistics.
+
+## Installing on iPhone and iPad
+
+iPhones and iPads only run apps that carry a signature, and Language Reader is not in the App
+Store. There are two ways to get it onto a device. Neither had been tried on a real device when
+this was written, so please [report](https://github.com/ArcheoHacker1501/Language_Reader/issues)
+what happens.
+
+### 1. The web app: nothing to sign
+
+1. On the device, open <https://archeohacker1501.github.io/Language_Reader/> in Safari.
+2. Tap the Share button, then **Add to Home Screen**.
+3. From now on open Language Reader from its icon. The app on the Home Screen keeps its own
+   library, apart from Safari's, so add your books there.
+4. For translations without a connection, save the packs you need from the
+   [language packs page](https://github.com/ArcheoHacker1501/Language_Reader/releases/tag/language-packs)
+   to the Files app: for a Turkish book `tr-en.lrpack`, and `en-it.lrpack` as well if you want
+   the meanings in Italian. Then choose *Settings → Meanings and translations → On this device →
+   Add a pack from a file*. Inside a browser the Download button cannot fetch the packs itself.
+
+After this first time the app opens without a connection, with your books and the packs you
+added. Offline translation needs iOS or iPadOS 16.4 or later. The system may clear the data of a
+web app when the device runs out of space: keep the files of your books, and use *Settings →
+Your data → Save a backup* now and then for your notes, bookmarks and saved words.
+
+### 2. The app itself: sign the .ipa with your Apple ID
+
+`Language-Reader-2.0.0-ios-unsigned.ipa` cannot be installed by tapping it. A sideloading tool on
+a computer signs it with your Apple ID and puts it on the device. You need a Windows PC or a Mac,
+a cable and an Apple ID; a free one is enough.
+
+1. Install [Sideloadly](https://sideloadly.io) or [AltStore Classic](https://altstore.io) on the
+   computer, following the tool's own instructions. On Windows they rely on Apple's iTunes, some
+   on iCloud too. Both are independent projects, not part of Language Reader.
+2. Download the `.ipa` to the computer.
+3. Connect the device with the cable, unlock it and tap **Trust** if it asks.
+4. In the tool choose the `.ipa`, enter your Apple ID and start. The tool asks for the password
+   of that Apple ID; a separate, free Apple ID made for this purpose works as well.
+5. On the device (iOS 16 or later) turn on *Settings → Privacy & Security → Developer Mode*; the
+   device restarts. If the switch is not there, it appears once an app has been installed this way.
+6. Still on the device, open *Settings → General → VPN & Device Management*, tap your Apple ID
+   and then **Trust**.
+7. Open Language Reader.
+
+With a free Apple ID the signature lasts 7 days and at most three apps can be installed this
+way. When it runs out the app no longer opens: sign and install it again with the same Apple ID,
+without deleting the app, and your books stay. A paid Apple Developer membership makes the
+signature last a year.
+
+To build the app yourself in Xcode, see [ios/README.md](ios/README.md).
 
 ## License
 
