@@ -1,0 +1,18 @@
+meSpeak.js ("Modular eSpeak"), npm package "mespeak" 2.0.2
+  (c) 2011-2014 Norbert Landsteiner, www.masswerk.at/mespeak — a mod of speak.js by Alon Zakai.
+  npm package maintained by Mikola Lysenko: https://github.com/mikolalysenko/mespeak
+
+It contains eSpeak (Jonathan Duddington) compiled to JavaScript, together with eSpeak's voice and
+dictionary data. The package states: "eSpeak and other code here are under the GNU GPL."
+The text of the GNU General Public License, version 3, is in the LICENSE file at the root of
+this project.
+
+Files in this folder:
+  mespeak.js            the package's src/index.js bundled into one script (global "meSpeak")
+                        with esbuild. One change (December 2026): the clean-up handler listens
+                        for "pagehide" instead of "unload", which current browsers no longer
+                        allow. Rebuild with tools/build-mespeak.sh.
+  mespeak_config.json   unmodified
+  voices/*.json         unmodified voice files
+
+Language Reader uses it only as an offline fallback when the device has no voice for a language.

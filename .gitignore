@@ -1,0 +1,28 @@
+# Dependencies and build output
+node_modules/
+windows/dist/
+macos/dist/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+ios/build/
+ios/DerivedData/
+
+# Finished installers: publish them as GitHub Release files, not in the repository
+# (GitHub refuses files over 100 MB, and the Windows installer is larger than that)
+*/release/
+
+# Android signing key — never publish it
+android/signing/
+*.keystore
+*.jks
+keystore.properties
+
+# Editor and system files
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+xcuserdata/

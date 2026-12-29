@@ -1,0 +1,13 @@
+# Text files are stored with LF line endings, whatever the editor's system uses
+# (the offline file list in core/www/sw.js is computed from the exact file contents).
+* text=auto eol=lf
+*.bat text eol=crlf
+
+# Third-party files are kept byte for byte as their authors published them
+core/www/vendor/** -text
+
+*.png binary
+*.ico binary
+*.woff2 binary
+*.jar binary
+*.keystore binary

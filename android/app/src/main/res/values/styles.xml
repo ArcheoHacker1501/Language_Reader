@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- A light platform theme by day and a dark one by night: the WebView reads this to tell the
+         page whether the system is in dark mode ("Auto" colours in the reader). -->
+    <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/desk</item>
+        <item name="android:statusBarColor">@color/desk</item>
+        <item name="android:navigationBarColor">@color/desk</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:colorAccent">@color/pen</item>
+    </style>
+</resources>

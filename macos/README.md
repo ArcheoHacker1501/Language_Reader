@@ -1,0 +1,26 @@
+# Language Reader for macOS
+
+The same Electron shell as `../windows`, packaged as a disk image for Apple silicon and Intel Macs.
+
+**Not yet built or tested by the author** — there was no Mac at hand. The GitHub workflow builds it
+on a Mac runner; please report what happens.
+
+## Install
+
+Open the `.dmg` from the Releases page and drag *Language Reader* to *Applications*.
+
+The app is not notarised by Apple. The first time, macOS refuses to open it: go to
+*System Settings → Privacy & Security*, scroll down and press **Open Anyway**.
+
+## Build (on a Mac)
+
+Needs [Node.js](https://nodejs.org/) 20 or newer.
+
+```
+cd macos
+npm install
+npm start          # run from source
+npm run dist       # writes dist/Language-Reader-<version>-mac-arm64.dmg and …-x64.dmg
+```
+
+`main.js` and `preload.js` are the same files as in `../windows`; change both together.

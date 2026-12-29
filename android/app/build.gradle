@@ -1,0 +1,60 @@
+// Language Reader — Android app module. No dependencies: the Android SDK only.
+plugins {
+    id 'com.android.application'
+}
+
+// Release signing: android/signing/keystore.properties + the keystore beside it (never commit them).
+// Without them the release build is signed with the debug key, so that it can still be installed.
+def signingFile = rootProject.file('signing/keystore.properties')
+def signing = new Properties()
+if (signingFile.exists()) {
+    signingFile.withInputStream { signing.load(it) }
+}
+
+android {
+    namespace 'app.languagereader'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'app.languagereader'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '1.0.0'
+    }
+
+    // The reader itself is the shared web app: core/www ends up in the APK as assets/www.
+    sourceSets {
+        main {
+            assets.srcDirs = ['../../core']
+        }
+    }
+
+    signingConfigs {
+        release {
+            if (signingFile.exists()) {
+                storeFile rootProject.file('signing/' + signing['storeFile'])
+                storePassword signing['storePassword']
+                keyAlias signing['keyAlias']
+                keyPassword signing['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingFile.exists() ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}

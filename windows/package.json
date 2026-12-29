@@ -1,0 +1,80 @@
+{
+  "name": "language-reader",
+  "productName": "Language Reader",
+  "version": "1.0.0",
+  "description": "Read books in the language you are learning: tap a word for its meaning in context.",
+  "license": "GPL-3.0-or-later",
+  "author": "Language Reader contributors",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --x64 --publish never",
+    "dist:nowine": "node build-without-wine.js"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "app.languagereader",
+    "productName": "Language Reader",
+    "copyright": "Copyright (C) 2026 the Language Reader contributors. GPL-3.0-or-later.",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../core/www",
+        "to": "www"
+      },
+      {
+        "from": "../LICENSE",
+        "to": "LICENSE.txt"
+      }
+    ],
+    "fileAssociations": [
+      {
+        "ext": "epub",
+        "name": "EPUB book",
+        "role": "Viewer"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "Language-Reader-Setup-${version}.${ext}",
+      "shortcutName": "Language Reader",
+      "deleteAppDataOnUninstall": false
+    },
+    "compression": "maximum",
+    "electronLanguages": [
+      "en-US",
+      "it",
+      "de",
+      "fr",
+      "es",
+      "pt-PT",
+      "pt-BR",
+      "tr"
+    ],
+    "publish": null
+  }
+}
