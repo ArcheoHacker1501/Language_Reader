@@ -4,9 +4,9 @@
 #   push to main                    also publishes the web app, once GitHub Pages is switched on
 #   a new tag (v1.2.0 or            also attaches the built apps to the release with that tag,
 #     Language_Reader_1.2.0)          creating the release if there is none yet
-#   "Run workflow" with a tag       builds, then attaches the apps to that existing release
 #
-# Files that are already attached to a release are never replaced.
+# Files that are already attached to a release are never replaced. To add the apps to a release
+# that already exists, run the other workflow, "Attach builds to a release" (attach.yml).
 #
 # One-time settings in the repository:
 #   Settings → Pages → Source: "GitHub Actions"            (for the web app)
@@ -21,18 +21,12 @@ on:
     tags: ['v*', 'Language_Reader_*']
   pull_request:
   workflow_dispatch:
-    inputs:
-      release_tag:
-        description: 'Attach the built apps to the release with this tag (leave empty to only build)'
-        required: false
-        type: string
-        default: ''
 
 permissions:
   contents: read
 
 concurrency:
-  group: build-${{ github.ref }}-${{ inputs.release_tag || 'build' }}
+  group: build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -145,7 +139,8 @@ jobs:
   ios:
     name: iOS app (unsigned)
     needs: check
-    runs-on: macos-15-intel
+    # On the Apple-silicon runners, so that this job and the Mac one do not wait for the same machines.
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v6
       - name: Build for devices, without a signature
@@ -211,13 +206,13 @@ jobs:
 
   release:
     name: Attach the apps to the release
-    if: startsWith(github.ref, 'refs/tags/') || inputs.release_tag != ''
+    if: startsWith(github.ref, 'refs/tags/')
     needs: [windows, macos, android, ios]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     env:
-      RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+      RELEASE_TAG: ${{ github.ref_name }}
     steps:
       - uses: actions/download-artifact@v8
         with:

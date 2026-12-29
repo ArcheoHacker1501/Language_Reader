@@ -54,6 +54,11 @@ folder's README explains what to press.
 Your books, notes and saved words never leave the device. The only thing sent out is the word you
 tap and the sentence around it, to the service you chose. There are no accounts, ads or statistics.
 
+## What comes next
+
+Version 2.0 is planned to bring offline translations and flashcards made from the words saved in
+each book: see the [roadmap](ROADMAP.md).
+
 ## How it is built
 
 `core/www` is the whole reader: plain HTML, CSS and JavaScript, no build step. Every platform
@@ -72,7 +77,7 @@ Try it in a browser: `python3 -m http.server -d core/www 8000`, then open `http:
 
 GitHub Actions builds the Windows, macOS, Android and iOS apps on every push. A new tag such as
 `v1.1.0` or `Language_Reader_1.1.0` also attaches them to the release with that tag; for a release
-that already exists, use *Actions → Build → Run workflow* and type its tag. Every push to `main`
+that already exists, use *Actions → Attach builds to a release → Run workflow* and type its tag. Every push to `main`
 also publishes the web app with GitHub Pages (switch it on once under
 *Settings → Pages → Source: GitHub Actions*).
 
