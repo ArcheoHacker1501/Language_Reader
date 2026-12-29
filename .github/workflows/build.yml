@@ -5,8 +5,10 @@
 #   a new tag (v1.2.0 or            also attaches the built apps to the release with that tag,
 #     Language_Reader_1.2.0)          creating the release if there is none yet
 #
-# Files that are already attached to a release are never replaced. To add the apps to a release
-# that already exists, run the other workflow, "Attach builds to a release" (attach.yml).
+# Files that are already attached to a release are never replaced. If a build is missing from a
+# release (GitHub sometimes drops a Mac job that waited too long for a machine), open the run and
+# press "Re-run failed jobs". To add the apps to a release whose tag was made before its code was
+# built here, run the other workflow, "Attach builds to a release" (attach.yml).
 #
 # One-time settings in the repository:
 #   Settings → Pages → Source: "GitHub Actions"            (for the web app)
@@ -139,8 +141,9 @@ jobs:
   ios:
     name: iOS app (unsigned)
     needs: check
-    # On the Apple-silicon runners, so that this job and the Mac one do not wait for the same machines.
-    runs-on: macos-latest
+    # On an Intel Mac runner like the job above: on the Apple-silicon ones (macos-latest) this job was
+    # dropped three times out of four, after waiting a quarter of an hour for a machine each time.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v6
       - name: Build for devices, without a signature
@@ -206,8 +209,11 @@ jobs:
 
   release:
     name: Attach the apps to the release
-    if: startsWith(github.ref, 'refs/tags/')
-    needs: [windows, macos, android, ios]
+    # Runs when the builds have ended, also when one of them failed or was dropped: GitHub gives up
+    # on a Mac job that has waited a quarter of an hour for a machine. The apps that were built are
+    # attached at once; "Re-run failed jobs" on the run builds the missing one and attaches it.
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/') && needs.check.result == 'success' }}
+    needs: [check, windows, macos, android, ios]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -234,5 +240,13 @@ jobs:
               echo "kept the $name that is already attached"
             else
               gh release upload "$tag" "$f" --repo "$GITHUB_REPOSITORY"
+              echo "attached $name"
             fi
           done
+      - name: Were all the apps built?
+        if: ${{ needs.windows.result != 'success' || needs.macos.result != 'success' || needs.android.result != 'success' || needs.ios.result != 'success' }}
+        env:
+          BUILDS: 'Windows: ${{ needs.windows.result }}, macOS: ${{ needs.macos.result }}, Android: ${{ needs.android.result }}, iOS: ${{ needs.ios.result }}'
+        run: |
+          echo "::error::Not every app was built ($BUILDS). The ones that were built are attached to the release. Press \"Re-run failed jobs\" on this run to build and attach the rest."
+          exit 1

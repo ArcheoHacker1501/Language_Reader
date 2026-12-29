@@ -1,17 +1,19 @@
-# Adds the apps of the latest successful build of main to a release that already exists.
+# Adds the apps built from a release's own code to that release.
 #
 #   Actions → "Attach builds to a release" → Run workflow → type the release's tag
 #
-# Nothing is built here: the files come from the newest green run of the Build workflow, so make
-# sure that run was made from the code the release stands for. Files that are already attached to
-# the release are never replaced, and an APK signed with the throw-away debug key is left out.
+# Nothing is built here: the files come from the Build workflow's run of the commit the release's
+# tag points to, never from other code. Files that are already attached to the release are never
+# replaced, and an APK signed with the throw-away debug key is left out. If that run did not build
+# everything (GitHub sometimes drops a Mac job that waited too long for a machine), open it, press
+# "Re-run failed jobs", and run this again.
 name: Attach builds to a release
 
 on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Tag of the release, for example Language_Reader_1.0.0'
+        description: 'Tag of the release, for example Language_Reader_2.0.0'
         required: true
         type: string
 
@@ -21,7 +23,7 @@ permissions:
 
 jobs:
   attach:
-    name: Attach the latest builds
+    name: Attach the builds of the release's code
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
@@ -29,17 +31,34 @@ jobs:
     steps:
       - name: The release must exist
         run: gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json tagName,name
-      - name: Download the files of the latest successful build of main
+      - name: Download the files built from the release's commit
         run: |
-          run_id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow build.yml --branch main --event push \
-            --status success --limit 1 --json databaseId --jq '.[0].databaseId')
-          if [ -z "$run_id" ]; then echo "::error::No successful build of main was found."; exit 1; fi
-          echo "Using the files of build run $run_id"
-          gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --dir downloaded
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/tags/$RELEASE_TAG" --jq .sha 2>/dev/null || true)
+          if ! printf '%s' "$sha" | grep -qxE '[0-9a-f]{40}'; then
+            echo "::error::The tag $RELEASE_TAG does not exist yet. A draft has no tag: publish the release first."
+            exit 1
+          fi
+          echo "The release stands on commit $sha"
+          # the newest green build of that commit; failing that, the newest one that ended with something missing
+          runs=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow build.yml --commit "$sha" --limit 30 --json databaseId,status,conclusion)
+          run_id=$(printf '%s' "$runs" | jq -r '([.[] | select(.conclusion == "success")] + [.[] | select(.status == "completed" and .conclusion == "failure")])[0].databaseId // empty')
+          if [ -z "$run_id" ]; then
+            echo "::error::The Build workflow has no finished run for commit $sha. Wait for it to end, or start one: Actions → Build → Run workflow, on the tag $RELEASE_TAG."
+            exit 1
+          fi
+          state=$(printf '%s' "$runs" | jq -r --argjson id "$run_id" '.[] | select(.databaseId == $id) | .conclusion')
+          echo "Using the files of build run $run_id ($state)"
+          if ! gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --dir downloaded; then
+            echo "::error::Build run $run_id has no files to download. Open it and press \"Re-run failed jobs\"."
+            exit 1
+          fi
           mkdir -p out
           find downloaded -type f -exec mv {} out/ \;
           rm -f out/*-debug-signed.apk
           ls -la out
+          if [ "$state" != "success" ]; then
+            echo "::warning::Build run $run_id did not build every app. What it built is attached; press \"Re-run failed jobs\" on that run and run this again for the rest."
+          fi
       - name: Add the files that are not attached yet
         run: |
           existing=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
