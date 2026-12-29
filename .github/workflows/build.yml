@@ -69,7 +69,10 @@ jobs:
   macos:
     name: macOS disk images
     needs: check
-    runs-on: macos-latest
+    # An Intel Mac runner: GitHub's Apple-silicon runners (macos-latest) were over capacity when this
+    # was written and never picked the job up. It builds the Apple-silicon and the Intel image alike.
+    # GitHub plans to end Intel runners in 2027; switch back to macos-latest whenever you like.
+    runs-on: macos-15-intel
     defaults:
       run:
         working-directory: macos
@@ -132,7 +135,7 @@ jobs:
   ios:
     name: iOS build check (simulator, unsigned)
     needs: check
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     # This project has not been built by its author yet: a failure here is reported but does not
     # stop the other platforms.
     continue-on-error: true
