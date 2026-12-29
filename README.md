@@ -33,13 +33,6 @@ Earlier versions are on the [releases page](https://github.com/ArcheoHacker1501/
 - **Flashcards (new in 2.0).** The words you save are kept book by book and can be studied inside
   the app: turn the card, choose among four meanings or write the word. Words you miss come back
   sooner, words you know after longer and longer pauses.
-- **Read your way.** One continuous scroll or pages with arrows, swipes and keys; text size,
-  typeface, spacing, light, sepia and dark colours.
-- **Make it yours.** Highlights in four colours with notes, bookmarks, handwriting with a pen
-  directly on the page, a list of saved words that exports to Quizlet or Anki.
-- **Picks up where you stopped**, book by book.
-- **33 book languages; the app itself in English, Italian, German, French, Spanish, Portuguese
-  and Turkish.** Meanings are given in the language you choose (English at first).
 
 ## Where the meanings come from
 
