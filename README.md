@@ -55,7 +55,7 @@ tap and the sentence around it, to the service you chose. With a language pack t
 translated on the device; only the word itself still goes to Wiktionary for its dictionary entry,
 and that can be switched off. There are no accounts, ads or statistics.
 
-## Licence
+## License
 
 Language Reader is free software under the [GNU General Public License, version 3 or later](LICENSE).
 
