@@ -3,8 +3,16 @@
 A SwiftUI app with one screen: a web view on the shared reader (`../core/www`), connected to the
 system voices, the share sheet and "Open in…" for PDF and EPUB. Apple Pencil writes on the page.
 
-**Not yet built or tested by the author** — there was no Mac at hand. The GitHub workflow compiles it
-for the simulator as a check; please report what happens.
+**Experimental.** The project compiles on GitHub's Mac runners, but the app had never been started
+on an iPhone or iPad when this was written — there was no Mac or iOS device at hand. Please report
+what happens.
+
+## The unsigned package
+
+Releases include `Language-Reader-<version>-ios-unsigned.ipa`, built by the GitHub workflow. Apple
+only lets signed apps run, so this file cannot be installed by tapping it: it has to be signed with
+your own Apple ID first, either by a sideloading tool that does this for you (AltStore and
+Sideloadly are two well-known ones) or by building the project in Xcode as described below.
 
 ## Without a Mac: the web app
 

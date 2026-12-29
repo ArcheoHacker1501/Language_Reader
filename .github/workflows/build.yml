@@ -1,8 +1,12 @@
 # Builds Language Reader for every platform.
 #
-#   every push and pull request   checks, and builds the apps as downloadable artifacts
-#   push to main                  also publishes the web app, once GitHub Pages is switched on
-#   a tag such as v1.0.0          also creates a release with the installers attached
+#   every push and pull request     checks, and builds the apps as downloadable artifacts
+#   push to main                    also publishes the web app, once GitHub Pages is switched on
+#   a new tag (v1.2.0 or            also attaches the built apps to the release with that tag,
+#     Language_Reader_1.2.0)          creating the release if there is none yet
+#   "Run workflow" with a tag       builds, then attaches the apps to that existing release
+#
+# Files that are already attached to a release are never replaced.
 #
 # One-time settings in the repository:
 #   Settings → Pages → Source: "GitHub Actions"            (for the web app)
@@ -14,15 +18,21 @@ name: Build
 on:
   push:
     branches: [main]
-    tags: ['v*']
+    tags: ['v*', 'Language_Reader_*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Attach the built apps to the release with this tag (leave empty to only build)'
+        required: false
+        type: string
+        default: ''
 
 permissions:
   contents: read
 
 concurrency:
-  group: build-${{ github.ref }}
+  group: build-${{ github.ref }}-${{ inputs.release_tag || 'build' }}
   cancel-in-progress: true
 
 jobs:
@@ -133,17 +143,29 @@ jobs:
           if-no-files-found: error
 
   ios:
-    name: iOS build check (simulator, unsigned)
+    name: iOS app (unsigned)
     needs: check
     runs-on: macos-15-intel
-    # This project has not been built by its author yet: a failure here is reported but does not
-    # stop the other platforms.
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v6
-      - run: >
+      - name: Build for devices, without a signature
+        run: >
           xcodebuild -project ios/LanguageReader.xcodeproj -target LanguageReader
-          -sdk iphonesimulator -configuration Debug build CODE_SIGNING_ALLOWED=NO
+          -sdk iphoneos -configuration Release build
+          CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+      - name: Package it as an .ipa
+        run: |
+          version=$(grep -m1 -o 'MARKETING_VERSION = [^;]*' ios/LanguageReader.xcodeproj/project.pbxproj | sed 's/.*= //')
+          mkdir -p out/Payload
+          cp -R ios/build/Release-iphoneos/LanguageReader.app out/Payload/
+          test -f out/Payload/LanguageReader.app/www/index.html
+          (cd out && zip -q -r -y "Language-Reader-$version-ios-unsigned.ipa" Payload && rm -rf Payload)
+          ls -la out
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ios
+          path: out/*.ipa
+          if-no-files-found: error
 
   pages-check:
     name: Is GitHub Pages switched on?
@@ -188,25 +210,27 @@ jobs:
         uses: actions/deploy-pages@v5
 
   release:
-    name: Release
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [windows, macos, android]
+    name: Attach the apps to the release
+    if: startsWith(github.ref, 'refs/tags/') || inputs.release_tag != ''
+    needs: [windows, macos, android, ios]
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
     steps:
       - uses: actions/download-artifact@v8
         with:
           path: out
           merge-multiple: true
-      - name: Create the release, or add to it, keeping files that are already attached
+      - name: Create the release if needed, then add the files that are not attached yet
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="$GITHUB_REF_NAME"
+          tag="$RELEASE_TAG"
           rm -f out/*-debug-signed.apk
           gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
-            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --title "Language Reader $tag" --generate-notes
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Language Reader $tag" --generate-notes
           existing=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
           for f in out/*; do
             [ -f "$f" ] || continue
