@@ -1,7 +1,7 @@
 # Builds Language Reader for every platform.
 #
 #   every push and pull request   checks, and builds the apps as downloadable artifacts
-#   push to main                  also publishes the web app with GitHub Pages
+#   push to main                  also publishes the web app, once GitHub Pages is switched on
 #   a tag such as v1.0.0          also creates a release with the installers attached
 #
 # One-time settings in the repository:
@@ -142,13 +142,32 @@ jobs:
           xcodebuild -project ios/LanguageReader.xcodeproj -target LanguageReader
           -sdk iphonesimulator -configuration Debug build CODE_SIGNING_ALLOWED=NO
 
-  pages:
-    name: Publish the web app
+  pages-check:
+    name: Is GitHub Pages switched on?
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: check
     runs-on: ubuntu-latest
-    # Fails until Pages is switched on in the repository settings; that must not stop the rest.
-    continue-on-error: true
+    permissions:
+      pages: read
+    outputs:
+      enabled: ${{ steps.look.outputs.enabled }}
+    steps:
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/pages" >/dev/null 2>&1; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::The web app was not published. To publish it, choose Settings → Pages → Source: GitHub Actions in this repository."
+          fi
+
+  pages:
+    name: Publish the web app
+    needs: pages-check
+    if: needs.pages-check.outputs.enabled == 'true'
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       pages: write
