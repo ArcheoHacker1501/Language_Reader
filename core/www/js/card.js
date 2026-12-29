@@ -12,6 +12,7 @@
     async load() { if (!vocab) { vocab = new Map(); (await LR.db.all('vocab')).forEach((v) => vocab.set(vkey(v.lang, v.word), v)); } return vocab; },
     get: (lang, word) => (vocab ? vocab.get(vkey(lang, word)) || null : null),
     async add(rec) { await LR.vocab.load(); rec.id = rec.id || U.uid(); rec.ts = rec.ts || Date.now(); vocab.set(vkey(rec.lang, rec.word), rec); await LR.db.put('vocab', rec); LR.bus.emit('vocab'); return rec; },
+    async update(rec) { await LR.vocab.load(); vocab.set(vkey(rec.lang, rec.word), rec); await LR.db.put('vocab', rec); LR.bus.emit('vocab'); return rec; },
     async remove(rec) { await LR.vocab.load(); vocab.delete(vkey(rec.lang, rec.word)); await LR.db.del('vocab', rec.id); LR.bus.emit('vocab'); },
     all: async () => Array.from((await LR.vocab.load()).values()).sort((a, b) => b.ts - a.ts),
     reset() { vocab = null; }
@@ -19,6 +20,7 @@
 
   /* ---------- card ---------- */
   let card = null, ctx = null, job = null, res = null, marks = [], revealed = false, sentState = 'idle', sentText = '', startScroll = 0;
+  const hinted = new Set();
 
   function speechError(e, lang) {
     const name = LR.langs.name(lang);
@@ -117,6 +119,12 @@
       ctxBox.append(h('div', { class: 'c-label' }, t('card.inSentence')), h('div', { class: 'c-err' }, errorText(res && res.error)));
       if (res && res.error === 'quota') ctxBox.append(h('button', { class: 'lbtn', type: 'button', onclick: () => { close(); LR.ui.openSettings('translation'); } }, t('card.openSettings')));
     }
+    // reading with "On this device" but no pack for this language: offer it (once per language when the online answer came)
+    if (res && res.hint === 'no-pack' && (c.state === 'error' || !hinted.has(ctx.book.lang))) {
+      if (c.state === 'done') hinted.add(ctx.book.lang);
+      ctxBox.append(h('div', { class: 'c-hint' }, t('card.noPack', { lang: LR.langs.name(ctx.book.lang) }) + ' ',
+        h('button', { class: 'lbtn', type: 'button', onclick: () => { close(); LR.ui.openSettings('translation'); } }, t('card.getPack'))));
+    }
     if (res && res.notice) ctxBox.append(h('div', { class: 'c-hint warn' }, t('ai.err.' + res.notice) + (res.noticeDetail ? ' (' + res.noticeDetail + ')' : '') + ' ' + t('card.usedFree')));
 
     /* other meanings */
@@ -169,6 +177,7 @@
       foot.appendChild(ta);
     }
 
+    if (res && res.engine === 'offline' && c.state === 'done') head.querySelector('.c-title').appendChild(h('span', { class: 'ai-tag', html: LR.icon('device', 13) + '<span>' + U.esc(t('card.byDevice')) + '</span>' }));
     if (res && res.engine === 'ai' && c.state !== 'error') head.querySelector('.c-title').appendChild(h('span', { class: 'ai-tag', html: LR.icon('sparkle', 13) + '<span>' + U.esc(t('card.byAi')) + '</span>' }));
     body.append(ctxBox, others, sent, foot);
     card.replaceChildren(head, body);

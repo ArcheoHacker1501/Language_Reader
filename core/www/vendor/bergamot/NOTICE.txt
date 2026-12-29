@@ -1,0 +1,18 @@
+Bergamot Translator (WebAssembly build)
+=======================================
+
+Files:   bergamot-translator-worker.js, bergamot-translator-worker.wasm
+Origin:  npm package @browsermt/bergamot-translator, version 0.4.9 (worker/ directory), unmodified
+         build label v0.4.5+4917c11
+Source:  https://github.com/browsermt/bergamot-translator
+Licence: Mozilla Public License 2.0 (see LICENSE.txt in this folder)
+
+Bergamot is the on-device machine translation engine developed by the Bergamot project
+(University of Edinburgh, Charles University, University of Sheffield, University of Tartu
+and Mozilla) on top of Marian NMT; it is the engine behind Firefox Translations.
+Language Reader loads it in a Web Worker (js/offline-worker.js) to translate without a
+network connection.
+
+The translation models are not part of this folder. They are downloaded by the reader as
+"language packs": the models Mozilla trains and publishes for Firefox Translations
+(https://github.com/mozilla/translations), also under the Mozilla Public License 2.0.

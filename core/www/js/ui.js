@@ -8,6 +8,7 @@
 
   UI.anyOverlay = () => open.length > 0;
   UI.closeTop = () => { if (open.length) { open[open.length - 1].close(); return true; } return false; };
+  UI.topSheet = () => open[open.length - 1] || null;
 
   /** A panel over the page. opts: {title, content, side: 'right'|'center', cls, onClose} */
   UI.sheet = function (opts) {
@@ -122,12 +123,16 @@
 
     /* translation engines */
     const tr = section('translation', t('set.translation'));
-    const freeBox = h('div', { class: 'sub' }), aiBox = h('div', { class: 'sub' });
-    const showEngine = (v) => { freeBox.hidden = v !== 'free'; aiBox.hidden = v !== 'ai'; };
-    tr.append(field(t('set.engine'), seg([{ value: 'free', label: t('set.engineFree') }, { value: 'ai', label: t('set.engineAi') }], s.get('engine'), (v) => { s.set('engine', v); showEngine(v); }), t('set.engineHelp')));
+    const freeBox = h('div', { class: 'sub' }), aiBox = h('div', { class: 'sub' }), offBox = h('div', { class: 'sub' }), dictBox = h('div', { class: 'sub' });
+    const packs = UI.offlineBox();
+    offBox.appendChild(packs);
+    // the dictionary entry is fetched for both engines that do not write one themselves
+    const showEngine = (v) => { offBox.hidden = v !== 'offline'; freeBox.hidden = v !== 'free'; aiBox.hidden = v !== 'ai'; dictBox.hidden = v === 'ai'; };
+    tr.append(field(t('set.engine'), seg([{ value: 'offline', label: t('set.engineOffline') }, { value: 'free', label: t('set.engineFree') }, { value: 'ai', label: t('set.engineAi') }], s.get('engine'), (v) => { s.set('engine', v); showEngine(v); }, 'wrap'), t('set.engineHelp')));
     const email = h('input', { type: 'email', inputmode: 'email', autocomplete: 'email', placeholder: 'name@example.com', value: s.get('mmEmail') || '' });
     email.addEventListener('change', () => s.set('mmEmail', email.value.trim()));
-    freeBox.append(field(t('set.mmEmail'), email, t('set.mmEmailHelp')), check(t('set.wiktionary'), s.get('wiktionary'), (v) => s.set('wiktionary', v), t('set.wiktionaryHelp')));
+    freeBox.append(field(t('set.mmEmail'), email, t('set.mmEmailHelp')));
+    dictBox.append(check(t('set.wiktionary'), s.get('wiktionary'), (v) => s.set('wiktionary', v), t('set.wiktionaryHelp')));
 
     const presets = LR.lookup.AI_PRESETS;
     const key = h('input', { type: 'password', autocomplete: 'off', spellcheck: 'false', value: s.get('aiKey') || '' });
@@ -152,7 +157,7 @@
       h('div', { class: 'btn-row left' }, testBtn, testOut),
       h('p', { class: 'help' }, t('set.aiPrivacy')));
     fillPreset();
-    tr.append(freeBox, aiBox);
+    tr.append(offBox, freeBox, aiBox, dictBox);
     showEngine(s.get('engine'));
 
     /* speech */
@@ -208,7 +213,7 @@
       src ? h('p', null, h('a', { href: src, onclick: (e) => { e.preventDefault(); LR.platform.openExternal(src); } }, src)) : null,
       h('p', { class: 'help' }, t('set.credits')));
 
-    const ov = UI.sheet({ title: t('set.title'), side: 'right', cls: 'settings-panel', content: body, focus: false });
+    const ov = UI.sheet({ title: t('set.title'), side: 'right', cls: 'settings-panel', content: body, focus: false, onClose: () => packs._dispose() });
     if (jump) setTimeout(() => { const el = body.querySelector('#set-' + jump); if (el) el.scrollIntoView({ block: 'start' }); }, 60);
     return ov;
   };
@@ -239,31 +244,51 @@
   }
   UI._backup = { exportBackup, importBackup };
 
-  /* ---------- saved words ---------- */
-  UI.openVocab = async function () {
-    const all = await LR.vocab.all();
+  /* ---------- saved words, book by book ---------- */
+  UI.openVocab = async function (opts) {
+    opts = opts || {};
+    let all = await LR.vocab.all();
+    const books = await LR.db.all('books');
     const listEl = h('div', { class: 'vocab-list' });
-    const langs = Array.from(new Set(all.map((v) => v.lang)));
-    let filter = '';
-    const tsv = (rows, withSentence) => rows.map((v) => [v.word, v.meaning || '', withSentence ? v.sentence || '' : null, withSentence ? v.sentenceT || '' : null].filter((x) => x !== null).map((x) => String(x).replace(/[\t\r\n]+/g, ' ')).join('\t')).join('\n');
-    const rows = () => all.filter((v) => !filter || v.lang === filter);
+    const tools = h('div', { class: 'vocab-tools' });
+    const titleOf = (id) => { const b = books.find((x) => x.id === id); if (b) return b.title; const v = all.find((x) => x.bookId === id); return (v && v.bookTitle) || t('vocab.otherBook'); };
+    let book = opts.bookId || '*';          // '*' every book, '' words that belong to no book
+    const rows = () => all.filter((v) => book === '*' || (v.bookId || '') === book);
+    const tsv = (list, withSentence) => list.map((v) => [v.word, v.meaning || '', withSentence ? v.sentence || '' : null, withSentence ? v.sentenceT || '' : null].filter((x) => x !== null).map((x) => String(x).replace(/[\t\r\n]+/g, ' ')).join('\t')).join('\n');
+    const fileBase = () => (book && book !== '*' ? titleOf(book).replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60) + ' - ' : 'language-reader-');
+    const study = () => { const r = rows(); if (r.length) LR.study.open({ words: r, title: book && book !== '*' ? titleOf(book) : '' }); };
+
+    const drawTools = () => {
+      tools.replaceChildren();
+      if (!all.length) return;
+      const ids = Array.from(new Set(all.map((v) => v.bookId || '')));
+      if (book !== '*' && !ids.includes(book)) ids.push(book);
+      const options = [{ value: '*', label: t('vocab.allBooks') + ' (' + all.length + ')' }].concat(ids.map((id) => ({ value: id, label: (id ? titleOf(id) : t('vocab.noBook')) + ' (' + all.filter((v) => (v.bookId || '') === id).length + ')' })));
+      const r = rows(), due = r.filter((v) => LR.study.isDue(v, Date.now())).length;
+      tools.append(
+        ids.length > 1 || book !== '*' ? select(options, book, (v) => { book = v; draw(); }) : null,
+        h('button', { class: 'pbtn study-go', type: 'button', disabled: r.length ? null : true, html: LR.icon('cards', 18) + '<span>' + U.esc(t('study.study')) + '</span>' + (due ? '<span class="due">' + U.esc(t('study.dueN', { n: due })) + '</span>' : ''), onclick: study }),
+        h('button', { class: 'sbtn', type: 'button', html: LR.icon('download', 18) + '<span>' + U.esc(t('vocab.exportWords')) + '</span>', onclick: () => { if (rows().length) U.download(fileBase() + 'words.tsv', tsv(rows(), false), 'text/tab-separated-values'); } }),
+        h('button', { class: 'sbtn', type: 'button', html: LR.icon('download', 18) + '<span>' + U.esc(t('vocab.exportFull')) + '</span>', onclick: () => { if (rows().length) U.download(fileBase() + 'words-sentences.tsv', tsv(rows(), true), 'text/tab-separated-values'); } }));
+    };
     const draw = () => {
+      drawTools();
       listEl.innerHTML = '';
       const r = rows();
-      if (!r.length) { listEl.appendChild(h('p', { class: 'muted pad' }, t('vocab.empty'))); return; }
+      if (!r.length) { listEl.appendChild(h('p', { class: 'muted pad' }, t(book !== '*' && all.length ? 'study.empty' : 'vocab.empty'))); return; }
       r.forEach((v) => listEl.appendChild(h('div', { class: 'vrow' },
         h('div', { class: 'vmain' },
           h('div', { class: 'vword' }, h('span', { lang: v.lang, dir: 'auto' }, v.word), v.lemma && v.lemma.toLowerCase() !== v.word.toLowerCase() ? h('i', { lang: v.lang }, v.lemma) : null),
           h('div', { class: 'vmean', lang: v.tgt || '', dir: 'auto' }, v.meaning || '—'),
           v.sentence ? h('div', { class: 'vsent', lang: v.lang, dir: 'auto' }, v.sentence) : null),
+        v.bookId && books.some((b) => b.id === v.bookId) ? U.iconBtn('book', t('vocab.goTo'), () => { ov.close(); LR.study.goToWord(v); }, 'ghost') : null,
         U.iconBtn('speaker', t('card.listen'), () => LR.tts.speak(v.word, v.lang).catch((e) => LR.card.speechError(e, v.lang)), 'ghost'),
-        U.iconBtn('trash', t('common.delete'), async () => { await LR.vocab.remove(v); all.splice(all.indexOf(v), 1); draw(); }, 'ghost'))));
+        U.iconBtn('trash', t('common.delete'), async () => { await LR.vocab.remove(v); }, 'ghost'))));
     };
-    const tools = h('div', { class: 'vocab-tools' },
-      langs.length > 1 ? select([{ value: '', label: t('vocab.allLangs') }].concat(langs.map((c) => ({ value: c, label: LR.langs.name(c) }))), '', (v) => { filter = v; draw(); }) : null,
-      h('button', { class: 'sbtn', type: 'button', html: LR.icon('download', 18) + '<span>' + U.esc(t('vocab.exportWords')) + '</span>', onclick: () => { if (rows().length) U.download('language-reader-words.tsv', tsv(rows(), false), 'text/tab-separated-values'); } }),
-      h('button', { class: 'sbtn', type: 'button', html: LR.icon('download', 18) + '<span>' + U.esc(t('vocab.exportFull')) + '</span>', onclick: () => { if (rows().length) U.download('language-reader-words-sentences.tsv', tsv(rows(), true), 'text/tab-separated-values'); } }));
+    // answers given in the flashcards and deletions change the counts
+    const off = LR.bus.on('vocab', async () => { all = await LR.vocab.all(); draw(); });
     draw();
-    return UI.sheet({ title: t('vocab.title'), side: 'right', cls: 'vocab', content: [all.length ? tools : null, all.length ? h('p', { class: 'help pad' }, t('vocab.exportHelp')) : null, listEl], focus: false });
+    const ov = UI.sheet({ title: t('vocab.title'), side: 'right', cls: 'vocab', content: [tools, all.length ? h('p', { class: 'help pad' }, t('vocab.exportHelp')) : null, listEl], focus: false, onClose: off });
+    return ov;
   };
 })(typeof window !== 'undefined' ? window : globalThis);

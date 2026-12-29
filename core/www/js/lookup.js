@@ -7,6 +7,11 @@
  * AI engine (optional, the user's own API key): one request returns lemma, contextual meaning, other
  * meanings, a grammar note and the sentence translation.
  *
+ * Offline engine (offline.js): language packs on the device translate the sentence with every word
+ * tagged, which answers both the word in its sentence and the whole sentence without a connection.
+ * It comes first when the reader chose it and a pack is installed, and steps in for the online
+ * services when they cannot be reached.
+ *
  * Licensed under GPL-3.0-or-later. */
 (function (root) {
   'use strict';
@@ -381,11 +386,14 @@
       word: q.word, engine: 'free', lemma: '', pos: '', note: '',
       context: { state: 'loading', text: '', kind: '' },   // kind: context | literal
       literal: '', meanings: [], dict: null, dictState: 'loading',
-      sentenceT: null, error: null, notice: null
+      sentenceT: null, error: null, notice: null, hint: null
     };
     let dead = false;
     const emit = () => { if (!dead) onUpdate(res); };
-    const useAI = LR.settings.get('engine') === 'ai' && aiReady();
+    const engine = LR.settings.get('engine');
+    const useAI = engine === 'ai' && aiReady();
+    const OFF = LR.offline;
+    const packs = !!(OFF && OFF.ready(q.src, q.tgt));
 
     const free = async () => {
       res.engine = 'free';
@@ -409,15 +417,44 @@
           else res.context = { state: 'error', text: '', kind: '' };
         }
         if (res.literal && res.context.text && res.literal.toLowerCase() === res.context.text.toLowerCase()) res.literal = '';
+        res.error = null;
       } catch (e) {
         res.context = { state: 'error', text: '', kind: '' };
         res.error = e.code || 'service';
       }
       emit();
+      return res.context.state === 'done';
+    };
+
+    /** The pack on this device: one translation of the sentence answers the word and the sentence. */
+    const offline = async () => {
+      const before = res.engine;
+      res.engine = 'offline';
+      try {
+        const win = q.sentence.length > 1400 ? LR.seg.clauseWindow(q.sentence, q.wStart, q.wEnd, 1400) : { start: 0, end: q.sentence.length };
+        const whole = win.start === 0 && win.end === q.sentence.length;
+        const an = await OFF.analyze(q.sentence.slice(win.start, win.end), q.src, q.tgt);
+        if (whole && an.t) { res.sentenceT = an.t; cachePut('st|' + q.src + '|' + q.tgt + '|' + q.sentence, an.t); }
+        const inCtx = tidyGloss(OFF.meaningOf(an, q.wStart - win.start, q.wEnd - win.start), q.word, q.tgt);
+        if (inCtx) { res.context = { state: 'done', text: inCtx, kind: 'context' }; res.error = null; emit(); }
+        let lit = '';
+        try { lit = tidyGloss(await OFF.alone(q.word, q.src, q.tgt), q.word, q.tgt); } catch (_) { lit = ''; }
+        if (!inCtx) {
+          if (!lit) throw fail('service');
+          res.context = { state: 'done', text: lit, kind: 'literal' }; res.error = null;
+        }
+        res.literal = lit && lit.toLowerCase() !== res.context.text.toLowerCase() && !q.phrase ? lit : '';
+        emit();
+        return true;
+      } catch (e) {
+        console.warn('offline look-up', e && (e.detail || e.message));
+        res.engine = before;
+        return false;
+      }
     };
 
     const dict = async () => {
-      if (q.phrase || q.src === 'xx') { res.dictState = 'none'; return; }
+      if (q.phrase || q.src === 'xx' || (root.navigator && navigator.onLine === false)) { res.dictState = 'none'; emit(); return; }
       try {
         const d = await dictionary(q.word, q.src);
         res.dict = d; res.dictState = d ? 'done' : 'none';
@@ -451,8 +488,19 @@
           emit();
         }
       }
-      await Promise.all([free(), dict()]);
-    })();
+      const d = dict();
+      if (engine === 'offline' && packs && await offline()) { await d; return; }
+      // no pack for this language yet: the card can offer it
+      if (engine === 'offline' && OFF && OFF.supported() && !packs) res.hint = 'no-pack';
+      const ok = await free();
+      if (!ok && packs && !dead) {
+        const err = res.error;
+        res.context = { state: 'loading', text: '', kind: '' }; res.error = null;
+        emit();
+        if (!(await offline())) { res.context = { state: 'error', text: '', kind: '' }; res.error = err || 'service'; emit(); }
+      }
+      await d;
+    })().catch((e) => console.warn(e)).finally(() => { res.settled = true; emit(); });
 
     return { cancel() { dead = true; }, result: res };
   }
@@ -470,7 +518,15 @@
           t = (await aiCall('You are a translator. You answer with the translation only.', 'Translate this ' + S + ' text into natural ' + T + ':\n\n' + sentence, null, 1500)).trim();
         } catch (_) { t = ''; }
       }
-      if (!t) t = await mtText(sentence, src, tgt);
+      const OFF = LR.offline, packs = !!(OFF && OFF.ready(src, tgt));
+      if (!t && packs && LR.settings.get('engine') === 'offline') { try { t = await OFF.text(sentence, src, tgt); } catch (_) { t = ''; } }
+      if (!t) {
+        try { t = await mtText(sentence, src, tgt); }
+        catch (e) {
+          if (!packs) throw e;
+          try { t = await OFF.text(sentence, src, tgt); } catch (_) { throw e; }
+        }
+      }
       cachePut(key, t);
       return t;
     });

@@ -82,6 +82,10 @@
       } catch (_) { /* ignore */ }
     },
 
+    /** Address to fetch a file of another site from. The shells let such downloads through (the
+     *  host of the language packs sends no cross-origin permission); iOS needs its own route. */
+    remoteUrl(url) { return I ? 'remote?u=' + encodeURIComponent(url) : url; },
+
     keepAwake(on) {
       try { if (A && A.keepScreenOn) A.keepScreenOn(!!on); else if (I) I.postMessage({ cmd: 'awake', on: !!on }); } catch (_) { /* ignore */ }
     }

@@ -3,7 +3,7 @@
 (function (root) {
   'use strict';
   const LR = root.LR = root.LR || {};
-  const NAME = 'language-reader', VERSION = 1;
+  const NAME = 'language-reader', VERSION = 2;
   let dbp = null, mem = null;
 
   function open() {
@@ -23,6 +23,9 @@
         if (!vocab.indexNames.contains('lang')) vocab.createIndex('lang', 'lang');
         mk('kv');
         mk('cache');
+        // version 2: language packs for offline translation (one row per pack, one per model file)
+        mk('packs', { keyPath: 'id' });
+        mk('packfiles', { keyPath: ['bookId', 'path'] });
       };
       req.onsuccess = () => { const db = req.result; db.onversionchange = () => db.close(); resolve(db); };
       req.onerror = () => { useMemory(req.error); resolve(null); };
@@ -32,9 +35,9 @@
   }
   function useMemory(err) {
     console.warn('IndexedDB unavailable, keeping data in memory for this session', err);
-    mem = { books: new Map(), sections: new Map(), assets: new Map(), ann: new Map(), vocab: new Map(), kv: new Map(), cache: new Map() };
+    mem = { books: new Map(), sections: new Map(), assets: new Map(), ann: new Map(), vocab: new Map(), kv: new Map(), cache: new Map(), packs: new Map(), packfiles: new Map() };
   }
-  const KEYPATH = { books: 'id', sections: ['bookId', 'idx'], assets: ['bookId', 'path'], ann: 'id', vocab: 'id' };
+  const KEYPATH = { books: 'id', sections: ['bookId', 'idx'], assets: ['bookId', 'path'], ann: 'id', vocab: 'id', packs: 'id', packfiles: ['bookId', 'path'] };
   const memKey = (store, value, key) => {
     if (key !== undefined) return JSON.stringify(key);
     const kp = KEYPATH[store];
@@ -84,7 +87,8 @@
     theme: 'auto',       // auto | light | sepia | dark
     mode: 'scroll',      // scroll | paged
     fontSize: 19, font: 'literata', lineHeight: 1.62, measure: 34, justify: true,
-    engine: 'free',      // free | ai
+    engine: 'offline',   // offline (language packs on this device, online when a pack is missing) | free | ai
+    rev: 2,              // settings revision, for one-time adjustments after an update
     mmEmail: '', wiktionary: true,
     aiPreset: 'anthropic', aiBase: '', aiModel: '', aiKey: '',
     ttsRate: 0.9, ttsVoices: {},
@@ -98,7 +102,11 @@
     async load() {
       try {
         const s = await DB.get('kv', 'settings');
-        if (s && typeof s === 'object') settings = Object.assign({}, DEFAULTS, s);
+        if (s && typeof s === 'object') {
+          settings = Object.assign({}, DEFAULTS, s);
+          // 2.0: packs on the device come first; until one is installed nothing changes for the reader
+          if (!(s.rev >= 2)) { if (settings.engine === 'free') settings.engine = 'offline'; settings.rev = 2; DB.put('kv', settings, 'settings').catch((e) => console.warn(e)); }
+        }
       } catch (e) { console.warn(e); }
       return settings;
     },
@@ -113,6 +121,12 @@
     },
     /** Language used for meanings and sentence translations. */
     target: () => settings.target || settings.ui || 'en',
-    replaceAll(obj) { settings = Object.assign({}, DEFAULTS, obj || {}); return DB.put('kv', settings, 'settings'); }
+    replaceAll(obj) {
+      settings = Object.assign({}, DEFAULTS, obj || {});
+      // a backup made before 2.0 knows only the online engines: treat it like the update itself
+      if (obj && !(obj.rev >= 2) && settings.engine === 'free') settings.engine = 'offline';
+      settings.rev = DEFAULTS.rev;
+      return DB.put('kv', settings, 'settings');
+    }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

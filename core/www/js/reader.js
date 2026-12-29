@@ -576,7 +576,7 @@
     tab = tab || 'toc';
     const body = h('div', { class: 'drawer-body' });
     const tabs = h('div', { class: 'tabs', role: 'tablist' });
-    const names = { toc: t('drawer.contents'), bm: t('drawer.bookmarks'), hl: t('drawer.highlights') };
+    const names = { toc: t('drawer.contents'), bm: t('drawer.bookmarks'), hl: t('drawer.highlights'), words: t('drawer.words') };
     const draw = (which) => {
       tab = which;
       U.$$('button', tabs).forEach((b) => b.classList.toggle('on', b.dataset.tab === which));
@@ -590,6 +590,21 @@
           h('span', { class: 'row-main' }, e.title), h('span', { class: 'row-meta' }, Math.round(pctOf({ b: e.b, o: 0 }) * 100) + '%'))));
         const on = $('.row.on', body);
         if (on) setTimeout(() => on.scrollIntoView({ block: 'center' }), 0);
+      } else if (which === 'words') {
+        LR.vocab.all().then((all) => {
+          if (tab !== 'words') return;
+          const mine = all.filter((v) => v.bookId === book.id).sort((a, b) => (a.b - b.b) || ((a.o || 0) - (b.o || 0)));
+          body.innerHTML = '';
+          if (!mine.length) { body.appendChild(h('p', { class: 'muted pad' }, t('study.empty'))); return; }
+          const due = mine.filter((v) => LR.study.isDue(v, Date.now())).length;
+          body.appendChild(h('div', { class: 'btn-row left wrap pad' },
+            h('button', { class: 'pbtn study-go', type: 'button', html: LR.icon('cards', 18) + '<span>' + U.esc(t('study.study')) + '</span>' + (due ? '<span class="due">' + U.esc(t('study.dueN', { n: due })) + '</span>' : ''), onclick: () => { ov.close(); LR.study.open({ bookId: book.id, title: book.title }); } }),
+            h('button', { class: 'tbtn', type: 'button', onclick: () => { ov.close(); LR.ui.openVocab({ bookId: book.id }); } }, t('drawer.wordsMore'))));
+          mine.forEach((v) => body.appendChild(h('div', { class: 'row-wrap' },
+            h('button', { class: 'row', type: 'button', onclick: () => { ov.close(); goTo({ b: v.b, o: v.o || 0 }, { flash: true }); } },
+              h('span', { class: 'row-main' }, h('span', { class: 'quote', lang: book.lang }, v.word), h('span', { class: 'row-sub', lang: v.tgt || '' }, v.meaning || '—'))),
+            U.iconBtn('trash', t('common.delete'), async () => { await LR.vocab.remove(v); draw('words'); }, 'ghost'))));
+        });
       } else if (which === 'bm') {
         if (!bms.length) body.appendChild(h('p', { class: 'muted pad' }, t('drawer.noBookmarks')));
         bms.slice().sort(cmp).forEach((m) => {

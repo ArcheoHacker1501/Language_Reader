@@ -24,7 +24,7 @@ const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
-  '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8'
+  '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.wasm': 'application/wasm'
 };
 
 let win = null;
@@ -84,6 +84,21 @@ async function serve(request) {
   } catch (_) {
     return respond(404, '');
   }
+}
+
+/**
+ * Language packs for offline translation are downloaded by the page from the project's releases
+ * on GitHub. Those servers send no cross-origin permission, so a page could not read the answer;
+ * the permission is added here, for these addresses only.
+ */
+const PACK_HOSTS = ['https://github.com/*/*/releases/download/*', 'https://release-assets.githubusercontent.com/*', 'https://objects.githubusercontent.com/*'];
+function allowPackDownloads(ses) {
+  ses.webRequest.onHeadersReceived({ urls: PACK_HOSTS }, (details, done) => {
+    const headers = details.responseHeaders || {};
+    for (const name of Object.keys(headers)) if (name.toLowerCase() === 'access-control-allow-origin') delete headers[name];
+    headers['Access-Control-Allow-Origin'] = ['*'];
+    done({ responseHeaders: headers });
+  });
 }
 
 function fromApp(event) {
@@ -148,6 +163,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.whenReady().then(() => {
     protocol.handle('app', serve);
+    allowPackDownloads(session.defaultSession);
     // The app asks for nothing but the clipboard (the Copy button).
     session.defaultSession.setPermissionRequestHandler((_wc, permission, done) => done(permission === 'clipboard-sanitized-write'));
 

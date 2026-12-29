@@ -1,63 +1,52 @@
 # Roadmap
 
-What is planned for the next versions of Language Reader. Nothing here is built yet.
+Where Language Reader stands and what is planned next.
 
-## Version 2.0.0
+## Version 2.0.0: what it brought
 
-### 1. Offline translations
+### Offline translations
 
-**Today.** Reading, highlights, pen notes, bookmarks and pronunciation work without a connection.
-Meanings and sentence translations do not: they come from online services, and only what has
-already been looked up is kept on the device.
+A language pack, downloaded once or added from a file, translates on the device: the meaning of a
+word in its sentence, the word on its own and the hidden translation of the whole sentence, with no
+connection and no daily limit. The packs are the models Mozilla makes for Firefox Translations and
+run on the Bergamot engine inside the app. Languages other than English go through English
+(Turkish → English → Italian). The app answers in this order: what it already knows, the pack on
+the device, the online service.
 
-**Goal.** Tap a word on a plane or in the countryside and still get its meaning in the sentence and
-the hidden translation of the sentence.
+What to know about it:
 
-**Plan.** Two pieces, each downloaded once per language from inside the app (*Settings → Offline
-languages*), so the installers stay small:
+- A pack is 15 to 26 MB to download and 21 to 37 MB on the device, per direction (Chinese,
+  Japanese and Korean: about 38 MB and 55 MB).
+- While it translates, the engine needs about 400 MB of memory for each pack in use. It is released
+  after a few minutes without look-ups.
+- The models are small. They are good at ordinary sentences and weaker with names, rare words and
+  very long sentences; the online services and the AI engine remain available.
+- The meaning of a single word is read from how the model lines the two sentences up. That works
+  well between languages with a similar word order and less well for Japanese, where a word often
+  comes back with a neighbour attached.
+- The dictionary entry (several senses, dictionary form) still comes from Wiktionary and needs a
+  connection.
 
-1. **An offline dictionary.** A pack per book language built from Wiktionary data (free licence),
-   with the inflected forms mapped to their dictionary form, so that *kaçıyordu* finds *kaçmak*.
-   It answers at once and has no daily limit, but it lists every meaning without choosing one.
-2. **A translation engine that runs on the device.** The open models of the Firefox Translations
-   project (Bergamot) run in the same web engine the app already uses. They translate the sentence
-   and report which words correspond to which, and that is exactly what the app needs to mark the
-   meaning *in this sentence*. Language pairs that the models do not cover directly go through
-   English.
+### Flashcards from the saved words of each book
 
-The app would then answer in this order: what it already knows, the offline packs, the online
-service when there is a connection (still the best quality).
+Every book has its own list of saved words, on the shelf, in the book's menu and in the reader's side
+panel; a word leads back to the place it was saved from. The list can be studied in three ways:
+turn the card, choose among four meanings, write the word. Words that are missed come back in the
+same session; words that are known return after one, three, seven, sixteen and thirty-five days.
+The shelf shows how many words of each book are waiting. Progress is part of the backup, and the
+export for Quizlet and Anki can be limited to one book.
 
-**To find out before building.** Which of the 33 book languages have a model, and how good it is;
-how large the packs are (first estimate: tens of megabytes per language) and how fast a tablet
-translates a sentence; whether iPhone and iPad give the engine enough memory.
+## Next
 
-**Not planned.** Translating a whole book in advance with the free online service: a novel has
-several hundred thousand characters and the free allowance is 50,000 a day.
+- **Dictionary entries offline.** A dictionary pack per language built from Wiktionary data, with
+  inflected forms mapped to their dictionary form, so that *kaçıyordu* also shows *kaçmak* and its
+  senses without a connection.
+- **Cards the other way round.** Meaning first, word second, also for *Choose*.
+- **Translation in the background.** Translate the page being read ahead of the reader, so that
+  even the first tap on a sentence answers at once.
+- **macOS and iOS.** Both are built but have not been tried on a device; they need testers.
 
-### 2. Flashcards from the saved words of each book
+## Not planned
 
-**Today.** The star in the word card saves the word together with its meaning, its sentence, the
-translation of the sentence and the book it comes from. All saved words are in one list that can
-be exported to Quizlet or Anki.
-
-**Goal.** Every book has its own word list, and the list can be studied inside the app.
-
-**Plan.**
-
-- **A list per book.** *Words* in the book's menu on the shelf and in the reader's side panel, with
-  the number of saved words. Tapping a word goes back to the place in the book where it was saved.
-  The list of all books together stays.
-- **Flashcards.** The front shows the word inside its sentence, the back the meaning, the
-  dictionary form and the translation of the sentence, with a button to hear it. Flip with a tap,
-  answer *I knew it* or *Not yet* with a swipe or the arrow keys.
-- **Repetition that adapts.** Words answered *Not yet* come back in the same session; words that
-  are known return after longer and longer intervals. The shelf shows how many cards of each book
-  are due today.
-- **Two more ways to study, as in Quizlet.** *Choose*: pick the right meaning among four taken from
-  the same list. *Write*: type the word for a given meaning.
-- **Your data.** Progress stays on the device, is part of the backup, and the export to Quizlet and
-  Anki can be limited to one book.
-
-**To decide.** Whether the two sides can be swapped (meaning first), and whether a session mixes
-several books.
+Translating a whole book in advance with the free online service: a novel has several hundred
+thousand characters and the free allowance is 50,000 a day.

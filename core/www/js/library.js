@@ -11,6 +11,7 @@
     const books = (await LR.db.all('books')).sort((a, b) => (b.opened || b.added) - (a.opened || a.added));
     coverUrls.forEach((u) => URL.revokeObjectURL(u)); coverUrls = [];
     shelf.innerHTML = '';
+    const words = await LR.vocab.all(), now = Date.now();
     $('#lib-empty').hidden = books.length > 0;
     shelf.hidden = books.length === 0;
     for (const b of books) {
@@ -21,14 +22,18 @@
         cover.appendChild(img);
         LR.db.get('assets', [b.id, '\u0000cover']).then((row) => { if (row && row.blob) { const u = URL.createObjectURL(row.blob); coverUrls.push(u); img.src = u; } else genCover(cover, b); }).catch(() => genCover(cover, b));
       } else genCover(cover, b);
-      const more = U.iconBtn('more', t('lib.more'), (e) => { e.stopPropagation(); bookMenu(b); }, 'ghost sm');
+      const wc = LR.study.counts(words, b.id, now);
+      const more = U.iconBtn('more', t('lib.more'), (e) => { e.stopPropagation(); bookMenu(b, wc); }, 'ghost sm');
+      const chip = wc.total ? h('button', { class: 'book-words', type: 'button', title: t('lib.words'), 'aria-label': t('lib.words') + ': ' + wc.total, onclick: () => LR.ui.openVocab({ bookId: b.id }),
+        html: LR.icon('star', 14) + '<span>' + wc.total + '</span>' + (wc.due ? '<span class="due">' + U.esc(t('study.dueN', { n: wc.due })) + '</span>' : '') }) : null;
       shelf.appendChild(h('article', { class: 'book', 'data-id': b.id },
         h('div', { class: 'cover-box' }, cover),
         h('div', { class: 'book-info' },
           h('div', { class: 'book-title', lang: b.lang, dir: 'auto', title: b.title }, b.title),
           h('div', { class: 'book-author', dir: 'auto' }, b.author || ''),
           h('div', { class: 'book-meta' }, h('span', null, LR.langs.name(b.lang)), h('span', { class: 'pct' }, b.pos ? pct + '%' : t('lib.new')), more),
-          h('div', { class: 'bar', role: 'presentation' }, h('i', { style: { width: pct + '%' } })))));
+          h('div', { class: 'bar', role: 'presentation' }, h('i', { style: { width: pct + '%' } })),
+          chip)));
     }
   }
   function genCover(cover, b) {
@@ -37,11 +42,13 @@
     cover.replaceChildren(h('span', { class: 'gc-title', lang: b.lang, dir: 'auto' }, b.title), b.author ? h('span', { class: 'gc-author', dir: 'auto' }, b.author) : null);
   }
 
-  function bookMenu(b) {
+  function bookMenu(b, wc) {
     const ov = LR.ui.sheet({
       title: b.title, cls: 'menu', focus: false,
       content: [
         h('button', { class: 'row', type: 'button', onclick: () => { ov.close(); LR.app.openBook(b.id); } }, t('lib.read')),
+        wc && wc.total ? h('button', { class: 'row', type: 'button', onclick: () => { ov.close(); LR.study.open({ bookId: b.id, title: b.title }); } }, h('span', { class: 'row-main' }, t('lib.study')), wc.due ? h('span', { class: 'row-meta' }, t('study.dueN', { n: wc.due })) : null) : null,
+        wc && wc.total ? h('button', { class: 'row', type: 'button', onclick: () => { ov.close(); LR.ui.openVocab({ bookId: b.id }); } }, h('span', { class: 'row-main' }, t('lib.words')), h('span', { class: 'row-meta' }, String(wc.total))) : null,
         h('button', { class: 'row', type: 'button', onclick: () => { ov.close(); editBook(b); } }, t('lib.edit')),
         h('button', { class: 'row danger', type: 'button', onclick: async () => { ov.close(); if (await LR.ui.confirm(t('lib.deleteAsk', { title: b.title }), t('common.delete'), true)) { await LR.importer.remove(b.id); render(); } } }, t('lib.delete'))
       ]
@@ -141,6 +148,7 @@
       importFiles(e.dataTransfer.files);
     });
     LR.bus.on('books-changed', () => { if (!$('#library').hidden) render(); });
+    LR.bus.on('vocab', U.debounce(() => { if (!$('#library').hidden) render(); }, 250));
     LR.bus.on('lang', () => render());
   }
 

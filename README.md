@@ -19,6 +19,11 @@ Your books stay on your device.
 - **Tap a word.** The meaning in the sentence comes first, marked like a highlighter; other
   meanings and the dictionary entry follow. A speaker button reads the word or the sentence.
 - **Hidden translation.** The sentence is translated but blacked out until you press *Show translation*.
+- **Works offline (new in 2.0).** Download a language pack once and words and whole sentences are
+  translated on the device itself, with no connection and no daily limit.
+- **Flashcards (new in 2.0).** The words you save are kept book by book and can be studied inside
+  the app: turn the card, choose among four meanings or write the word. Words you miss come back
+  sooner, words you know after longer and longer pauses.
 - **Read your way.** One continuous scroll or pages with arrows, swipes and keys; text size,
   typeface, spacing, light, sepia and dark colours.
 - **Make it yours.** Highlights in four colours with notes, bookmarks, handwriting with a pen
@@ -29,7 +34,15 @@ Your books stay on your device.
 
 ## Where the meanings come from
 
-- **Free, no account (default):** [MyMemory](https://mymemory.translated.net/) translates the
+- **On the device, offline (from 2.0):** a language pack holds one of the translation models
+  Mozilla makes for [Firefox Translations](https://github.com/mozilla/translations); the app runs it
+  with the Bergamot engine. A pack is 15 to 26 MB (about 38 MB for Chinese, Japanese and Korean)
+  and is downloaded in Settings, or added from a file
+  ([all packs](https://github.com/ArcheoHacker1501/Language_Reader/releases/tag/language-packs)).
+  Languages other than English are reached through English, with two packs. Once a pack is
+  installed it is used first; the dictionary entry still comes from Wiktionary when there is a
+  connection.
+- **Free, no account (while no pack is installed):** [MyMemory](https://mymemory.translated.net/) translates the
   sentence and marks the word in it; [English Wiktionary](https://en.wiktionary.org/) adds the
   dictionary entry. MyMemory allows about 5,000 characters a day, or 50,000 if you enter an email
   address in Settings. Results are remembered, so a word looked up once costs nothing again.
@@ -38,7 +51,9 @@ Your books stay on your device.
   pay your provider; the key stays on your device.
 
 Your books, notes and saved words never leave the device. The only thing sent out is the word you
-tap and the sentence around it, to the service you chose. There are no accounts, ads or statistics.
+tap and the sentence around it, to the service you chose. With a language pack the sentence is
+translated on the device; only the word itself still goes to Wiktionary for its dictionary entry,
+and that can be switched off. There are no accounts, ads or statistics.
 
 ## Licence
 
@@ -46,5 +61,7 @@ Language Reader is free software under the [GNU General Public License, version 
 
 It includes [PDF.js](https://mozilla.github.io/pdf.js/) (Apache-2.0), [fflate](https://github.com/101arrowz/fflate) (MIT),
 the [Literata](https://github.com/googlefonts/literata) typeface (SIL Open Font License) and
-[meSpeak.js](https://www.masswerk.at/mespeak/) with eSpeak (GPL) as an offline fallback voice.
+[meSpeak.js](https://www.masswerk.at/mespeak/) with eSpeak (GPL) as an offline fallback voice, and the
+[Bergamot translator](https://github.com/browsermt/bergamot-translator) (MPL 2.0); the language packs are
+Firefox Translations models by Mozilla (MPL 2.0).
 The desktop apps are built on [Electron](https://www.electronjs.org/) (MIT). Licence texts are in `core/www/vendor`.

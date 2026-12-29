@@ -48,6 +48,8 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -305,6 +307,7 @@ public class MainActivity extends Activity {
         if (ext.equals("jpg") || ext.equals("jpeg")) return "image/jpeg";
         if (ext.equals("woff2")) return "font/woff2";
         if (ext.equals("txt")) return "text/plain";
+        if (ext.equals("wasm")) return "application/wasm";
         return "application/octet-stream";
     }
 
@@ -318,6 +321,71 @@ public class MainActivity extends Activity {
 
     private static WebResourceResponse notFound() {
         return respond(404, "Not Found", "text/plain", new ByteArrayInputStream(new byte[0]));
+    }
+
+    /* ---------------------------------------------------------------- language packs */
+
+    /** Language packs for offline translation are files of the project's releases on GitHub. */
+    private static boolean isPackUrl(Uri u) {
+        if (u == null || !"https".equalsIgnoreCase(u.getScheme()) || !"github.com".equalsIgnoreCase(u.getHost())) return false;
+        String p = u.getPath();
+        return p != null && !p.contains("..") && p.matches("^/[^/]+/[^/]+/releases/download/[^/]+/[^/]+$");
+    }
+
+    private static WebResourceResponse packAnswer(int status, String reason, long length, InputStream body) {
+        Map<String, String> headers = new HashMap<String, String>();
+        headers.put("Access-Control-Allow-Origin", "*");
+        headers.put("Cache-Control", "no-store");
+        if (length >= 0) headers.put("Content-Length", String.valueOf(length));
+        if (reason == null || reason.length() == 0) reason = status == 200 ? "OK" : "Error";
+        return new WebResourceResponse("application/octet-stream", null, status, reason, headers, body);
+    }
+
+    /**
+     * Downloads a language pack on behalf of the page. GitHub's download servers do not tell a browser
+     * that other sites may read their files, so the page cannot fetch a pack by itself; the app fetches
+     * it here and hands it over with that permission added. Runs on a WebView worker thread.
+     */
+    private static WebResourceResponse fetchPack(Uri u) {
+        HttpURLConnection c = null;
+        try {
+            URL url = new URL(u.toString());
+            for (int hop = 0; hop < 6; hop++) {
+                c = (HttpURLConnection) url.openConnection();
+                c.setInstanceFollowRedirects(false);
+                c.setConnectTimeout(20000);
+                c.setReadTimeout(60000);
+                c.setRequestProperty("Accept", "application/octet-stream");
+                c.setRequestProperty("Accept-Encoding", "identity");
+                int code = c.getResponseCode();
+                if (code >= 300 && code < 400) {
+                    String next = c.getHeaderField("Location");
+                    c.disconnect();
+                    c = null;
+                    if (next == null) break;
+                    url = new URL(url, next);
+                    if (!"https".equalsIgnoreCase(url.getProtocol())) break;
+                    continue;
+                }
+                if (code < 200 || code > 599) break;
+                long length = -1;
+                try {
+                    String cl = c.getHeaderField("Content-Length");
+                    if (cl != null) length = Long.parseLong(cl.trim());
+                } catch (NumberFormatException ignored) {
+                    length = -1;
+                }
+                InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
+                if (in == null) in = new ByteArrayInputStream(new byte[0]);
+                return packAnswer(code, c.getResponseMessage(), code >= 400 ? -1 : length, in);
+            }
+        } catch (IOException e) {
+            // no connection, time-out: answered below
+        } catch (RuntimeException e) {
+            // malformed address or refused by the system
+        }
+        if (c != null) c.disconnect();
+        return packAnswer(502, "Bad Gateway", 0, new ByteArrayInputStream(new byte[0]));
     }
 
     private void openOutside(String url) {
@@ -335,10 +403,11 @@ public class MainActivity extends Activity {
 
     private final class Client extends WebViewClient {
 
-        /** Serves the app's own files from the APK; everything else (translation services) goes to the network. */
+        /** Serves the app's own files from the APK and fetches language packs; everything else (translation services) goes to the network. */
         @Override
         public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
             Uri u = request.getUrl();
+            if (isPackUrl(u) && "GET".equalsIgnoreCase(request.getMethod())) return fetchPack(u);
             if (u == null || !HOST.equalsIgnoreCase(u.getHost())) return null;
             String path = u.getPath();
             if (path == null || path.contains("..")) return notFound();

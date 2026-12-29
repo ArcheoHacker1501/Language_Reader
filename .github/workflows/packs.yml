@@ -1,0 +1,61 @@
+# Builds the language packs for offline translation and publishes them as the files of one
+# release (tag: language-packs). The apps download the packs from there.
+#
+# Run it by hand: Actions → "Language packs" → Run workflow. Leave the field empty to build a pack
+# for every language pair Mozilla has released for Firefox Translations (more than a hundred packs,
+# about 2.5 GB, some minutes), or name a few pairs, for example  tr-en,en-it . Packs that are not
+# rebuilt stay as they are.
+#
+# The models come from Mozilla's public registry and are checked against the checksum it gives;
+# see tools/build-packs.js. They are under the Mozilla Public License 2.0.
+name: Language packs
+
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'Language pairs to build, comma separated (for example tr-en,en-it). Empty: every released pair.'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: language-packs
+  cancel-in-progress: false
+
+jobs:
+  packs:
+    name: Build and publish the packs
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: language-packs
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: The catalog published so far
+        run: |
+          mkdir -p previous
+          gh release download "$TAG" --pattern catalog.json --dir previous || echo "No catalog published yet."
+      - name: Build the packs
+        env:
+          ONLY: ${{ inputs.only }}
+        run: |
+          args=(--out packs --merge previous/catalog.json)
+          if [ -n "$ONLY" ]; then args+=(--only "$ONLY"); fi
+          node tools/build-packs.js "${args[@]}"
+          du -sh packs
+      - name: Publish
+        run: |
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "Language packs for offline translation" --notes-file tools/packs-release-notes.md --latest=false
+          fi
+          # the packs first, the list last: it never names a file that is not there yet
+          gh release upload "$TAG" packs/*.lrpack --clobber
+          gh release upload "$TAG" packs/catalog.json --clobber

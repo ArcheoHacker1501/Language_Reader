@@ -3,7 +3,7 @@
 (function (root) {
   'use strict';
   const LR = root.LR = root.LR || {};
-  LR.version = '1.0.0';
+  LR.version = '2.0.0';
 
   const U = LR.util = {};
 
@@ -185,6 +185,8 @@
     upload: '<path d="M12 16V5M8 9l4-4 4 4M5 19h14"/>',
     download: '<path d="M12 5v11M8 12l4 4 4-4M5 19h14"/>',
     finger: '<path d="M9 11V5.5a1.5 1.5 0 013 0V11"/><path d="M12 11V9.5a1.5 1.5 0 013 0V12"/><path d="M15 12v-1a1.5 1.5 0 013 0v4a6 6 0 01-6 6h-1a6 6 0 01-5-2.7L4 14.5a1.4 1.4 0 012.3-1.6L9 15"/>',
+    device: '<rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M10.5 17.5h3"/>',
+    cards: '<rect x="3" y="7" width="13" height="12" rx="2"/><path d="M8 7V5a1 1 0 011-1h10a2 2 0 012 2v9a1 1 0 01-1 1h-1"/>',
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.8" r="1" fill="currentColor" stroke="none"/>',
     sparkle: '<path d="M12 4l1.8 4.7L18.5 10l-4.7 1.3L12 16l-1.8-4.7L5.5 10l4.7-1.3z"/><path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/>'
   };

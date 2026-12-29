@@ -4,7 +4,7 @@
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const root = path.join(__dirname, '..', 'core', 'www');
 const skip = /(^|\/)(sw\.js|.*\.map|.*LICENSE.*|OFL\.txt|foreground\.svg|maskable\.svg|icon-1024\.png)$/i;
-const lazy = /^vendor\/mespeak\//; // fetched on demand, cached when first used
+const lazy = /^vendor\/(mespeak|bergamot)\//; // fetched on demand, cached when first used (the fallback voice, the offline translator)
 const files = [];
 (function walk(dir) {
   for (const f of fs.readdirSync(dir).sort()) {

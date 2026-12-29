@@ -52,6 +52,7 @@
     await LR.db.open();
     await LR.settings.load();
     LR.i18n.setLang(LR.settings.get('ui') || 'en', true);
+    try { await LR.offline.init(); } catch (e) { console.warn(e); }
     LR.ui.applyTheme();
     LR.reader.init(); LR.ink.init(); LR.card.init(); LR.library.init();
     document.body.dataset.platform = LR.platform.name;

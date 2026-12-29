@@ -34,6 +34,8 @@ final class ReaderViewController: UIViewController {
     private var incoming: [String: URL] = [:]
     private var incomingNew: [[String: String]] = []
     private var incomingCount = 0
+    /// Language packs being downloaded for the page, by the request that asked for them.
+    private var remote: [ObjectIdentifier: URLSessionDataTask] = [:]
 
     override var preferredStatusBarStyle: UIStatusBarStyle {
         lightContent ? .lightContent : .darkContent
@@ -191,6 +193,7 @@ final class ReaderViewController: UIViewController {
         case "jpg", "jpeg": return "image/jpeg"
         case "woff2": return "font/woff2"
         case "txt": return "text/plain; charset=utf-8"
+        case "wasm": return "application/wasm"
         default: return "application/octet-stream"
         }
     }
@@ -200,12 +203,63 @@ final class ReaderViewController: UIViewController {
 
 extension ReaderViewController: WKURLSchemeHandler {
 
+    /// Language packs for offline translation are files of the project's releases on GitHub.
+    private static func isPackAddress(_ url: URL) -> Bool {
+        guard url.scheme == "https", url.host?.lowercased() == "github.com", !url.path.contains("..") else { return false }
+        let parts = url.path.split(separator: "/")
+        return parts.count == 6 && parts[2] == "releases" && parts[3] == "download"
+    }
+
+    /// lr://reader/remote?u=<address>: the page cannot read files of another site by itself, so the app
+    /// downloads the language pack and hands it over.
+    private func fetchRemote(for task: WKURLSchemeTask, pageURL: URL) {
+        let wanted = URLComponents(url: pageURL, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "u" })?.value
+        guard let text = wanted, let address = URL(string: text), Self.isPackAddress(address) else {
+            if let refusal = HTTPURLResponse(url: pageURL, statusCode: 403, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "text/plain"]) {
+                task.didReceive(refusal)
+                task.didFinish()
+            } else {
+                task.didFailWithError(URLError(.badURL))
+            }
+            return
+        }
+        var request = URLRequest(url: address, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 90)
+        request.setValue("application/octet-stream", forHTTPHeaderField: "Accept")
+        let key = ObjectIdentifier(task)
+        let download = URLSession.shared.dataTask(with: request) { [weak self] data, response, _ in
+            DispatchQueue.main.async {
+                // A request the page has given up must not be answered any more.
+                guard let self = self, self.remote.removeValue(forKey: key) != nil else { return }
+                let status = (response as? HTTPURLResponse)?.statusCode ?? 502
+                let body = data ?? Data()
+                let headers = [
+                    "Content-Type": "application/octet-stream",
+                    "Content-Length": String(body.count),
+                    "Cache-Control": "no-store"
+                ]
+                guard let answer = HTTPURLResponse(url: pageURL, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers) else {
+                    task.didFailWithError(URLError(.cannotParseResponse))
+                    return
+                }
+                task.didReceive(answer)
+                task.didReceive(body)
+                task.didFinish()
+            }
+        }
+        remote[key] = download
+        download.resume()
+    }
+
     func webView(_ webView: WKWebView, start urlSchemeTask: WKURLSchemeTask) {
         guard let url = urlSchemeTask.request.url else {
             urlSchemeTask.didFailWithError(URLError(.badURL))
             return
         }
         var path = url.path
+        if path == "/remote" {
+            fetchRemote(for: urlSchemeTask, pageURL: url)
+            return
+        }
         if path.isEmpty || path == "/" { path = "/index.html" }
 
         var file: URL?
@@ -242,7 +296,10 @@ extension ReaderViewController: WKURLSchemeHandler {
     }
 
     func webView(_ webView: WKWebView, stop urlSchemeTask: WKURLSchemeTask) {
-        // Every answer is given at once in start; there is nothing to cancel.
+        // Files of the app are answered at once in start; only a pack download can still be running.
+        if let download = remote.removeValue(forKey: ObjectIdentifier(urlSchemeTask)) {
+            download.cancel()
+        }
     }
 }
 
