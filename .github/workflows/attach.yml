@@ -53,7 +53,8 @@ jobs:
             exit 1
           fi
           mkdir -p out
-          find downloaded -type f -exec mv {} out/ \;
+          # only the apps: a run on main also holds the web app (artifact.tar), which is not a download
+          find downloaded -type f \( -name '*.exe' -o -name '*.apk' -o -name '*.dmg' -o -name '*.ipa' \) -exec mv {} out/ \;
           rm -f out/*-debug-signed.apk
           ls -la out
           if [ "$state" != "success" ]; then

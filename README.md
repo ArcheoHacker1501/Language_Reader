@@ -10,13 +10,13 @@ bookmarks and collect the words you want to remember. It is made for Android tab
 and for Windows, works in any modern browser, and has experimental macOS and iOS versions.
 Your books stay on your device.
 
-**Download version 2.0.0** — click the file for your system and the download starts:
+**Download version 3.0.0** — click the file for your system and the download starts:
 
-- **Windows:** [Language-Reader-Setup-2.0.0.exe](https://github.com/ArcheoHacker1501/Language_Reader/releases/download/Language_Reader_2.0.0/Language-Reader-Setup-2.0.0.exe)
-- **Android:** [Language-Reader-2.0.0.apk](https://github.com/ArcheoHacker1501/Language_Reader/releases/download/Language_Reader_2.0.0/Language-Reader-2.0.0.apk)
-- **macOS, Apple silicon:** [Language-Reader-2.0.0-mac-arm64.dmg](https://github.com/ArcheoHacker1501/Language_Reader/releases/download/Language_Reader_2.0.0/Language-Reader-2.0.0-mac-arm64.dmg)
-- **macOS, Intel:** [Language-Reader-2.0.0-mac-x64.dmg](https://github.com/ArcheoHacker1501/Language_Reader/releases/download/Language_Reader_2.0.0/Language-Reader-2.0.0-mac-x64.dmg)
-- **iPhone and iPad:** [Language-Reader-2.0.0-ios-unsigned.ipa](https://github.com/ArcheoHacker1501/Language_Reader/releases/download/Language_Reader_2.0.0/Language-Reader-2.0.0-ios-unsigned.ipa)
+- **Windows:** [Language-Reader-Setup-3.0.0.exe](https://github.com/ArcheoHacker1501/Language_Reader/releases/download/Language_Reader_3.0.0/Language-Reader-Setup-3.0.0.exe)
+- **Android:** [Language-Reader-3.0.0.apk](https://github.com/ArcheoHacker1501/Language_Reader/releases/download/Language_Reader_3.0.0/Language-Reader-3.0.0.apk)
+- **macOS, Apple silicon:** [Language-Reader-3.0.0-mac-arm64.dmg](https://github.com/ArcheoHacker1501/Language_Reader/releases/download/Language_Reader_3.0.0/Language-Reader-3.0.0-mac-arm64.dmg)
+- **macOS, Intel:** [Language-Reader-3.0.0-mac-x64.dmg](https://github.com/ArcheoHacker1501/Language_Reader/releases/download/Language_Reader_3.0.0/Language-Reader-3.0.0-mac-x64.dmg)
+- **iPhone and iPad:** [Language-Reader-3.0.0-ios-unsigned.ipa](https://github.com/ArcheoHacker1501/Language_Reader/releases/download/Language_Reader_3.0.0/Language-Reader-3.0.0-ios-unsigned.ipa)
   (unsigned, it cannot be installed by tapping it: see [Installing on iPhone and iPad](#installing-on-iphone-and-ipad))
 
 Earlier versions are on the [releases page](https://github.com/ArcheoHacker1501/Language_Reader/releases).
@@ -88,7 +88,7 @@ Your data → Save a backup* now and then for your notes, bookmarks and saved wo
 
 ### 2. The app itself: sign the .ipa with your Apple ID
 
-`Language-Reader-2.0.0-ios-unsigned.ipa` cannot be installed by tapping it. A sideloading tool on
+`Language-Reader-3.0.0-ios-unsigned.ipa` cannot be installed by tapping it. A sideloading tool on
 a computer signs it with your Apple ID and puts it on the device. You need a Windows PC or a Mac,
 a cable and an Apple ID; a free one is enough.
 
