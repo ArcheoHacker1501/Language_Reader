@@ -5,6 +5,9 @@
  * box and returns in the same session. Three ways to practise: turn the card, choose among four
  * meanings, or write the word.
  *
+ * Since 3.0 a card shows the base form of the word (gitmek); the answer gives the dictionary meaning
+ * first and, last, the form met in the book with what it meant in that sentence.
+ *
  * Licensed under GPL-3.0-or-later. */
 (function (root) {
   'use strict';
@@ -36,11 +39,12 @@
   function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const x = a[i]; a[i] = a[j]; a[j] = x; } return a; }
 
   /** Three wrong meanings for a multiple-choice question, taken from the reader's other words. */
+  const meaningOf = (v) => String((v && (v.meaning || v.ctx)) || '').trim();   // the dictionary meaning, else the one of the sentence
   function decoys(v, pool) {
-    const seen = new Set([fold(v.meaning)]);
+    const seen = new Set([fold(meaningOf(v))]);
     const out = [];
     for (const o of shuffle(pool.slice())) {
-      const m = (o.meaning || '').trim();
+      const m = meaningOf(o);
       if (!m || o.lang !== v.lang || seen.has(fold(m))) continue;
       seen.add(fold(m)); out.push(m);
       if (out.length === 3) break;
@@ -52,16 +56,11 @@
     const s = v.sentence || '';
     const p = h('p', { class: 'fc-sent', lang: v.lang, dir: 'auto' });
     if (!s) return p;
-    const lc = s.toLocaleLowerCase(), w = v.word.toLocaleLowerCase();
-    let i = -1;
-    // the word may occur more than once: prefer the occurrence that stands alone
-    for (let k = lc.indexOf(w); k >= 0; k = lc.indexOf(w, k + 1)) {
-      const before = lc[k - 1] || ' ', after = lc[k + w.length] || ' ';
-      if (!/[\p{L}\p{N}]/u.test(before) && !/[\p{L}\p{N}]/u.test(after)) { i = k; break; }
-      if (i < 0) i = k;
-    }
+    // the sentence holds the word as it stood in the book (form), the card is filed under its base form (word)
+    const w = v.form || v.word;
+    const i = LR.vocab.findIn(s, w);
     if (i < 0) { p.textContent = s; return p; }
-    p.append(s.slice(0, i), blank ? h('span', { class: 'fc-gap', 'aria-label': '…' }, '\u2007'.repeat(Math.max(4, Math.min(12, v.word.length)))) : h('b', null, s.slice(i, i + v.word.length)), s.slice(i + v.word.length));
+    p.append(s.slice(0, i), blank ? h('span', { class: 'fc-gap', 'aria-label': '…' }, '\u2007'.repeat(Math.max(4, Math.min(12, w.length)))) : h('b', null, s.slice(i, i + w.length)), s.slice(i + w.length));
     return p;
   }
 
@@ -78,7 +77,7 @@
     const body = h('div', { class: 'study' });
     const ov = LR.ui.sheet({ title: opts.title ? t('study.titleOf', { title: opts.title }) : t('study.title'), cls: 'study-panel', content: body, focus: false, onClose: () => { document.removeEventListener('keydown', onKey, true); LR.tts.stop(); } });
 
-    const usable = (v) => mode === 'flip' || !!(v.meaning && v.meaning.trim());
+    const usable = (v) => mode === 'flip' || !!meaningOf(v);
     function begin(list, isCounted) {
       counted = isCounted;
       queue = list.filter(usable).slice(0, SESSION);
@@ -110,8 +109,8 @@
 
     /* ---------- screens ---------- */
     function modeBar() {
-      const can = mine.filter((v) => v.meaning && v.meaning.trim()).length;
-      const pool = new Set(all.filter((v) => v.meaning && v.meaning.trim()).map((v) => v.lang + '|' + fold(v.meaning))).size;
+      const can = mine.filter((v) => meaningOf(v)).length;
+      const pool = new Set(all.filter((v) => meaningOf(v)).map((v) => v.lang + '|' + fold(meaningOf(v)))).size;
       const modes = [{ value: 'flip', label: t('study.modeFlip') }, { value: 'choose', label: t('study.modeChoose'), off: pool < 4 || !can }, { value: 'write', label: t('study.modeWrite'), off: !can }];
       if (modes.find((m) => m.value === mode && m.off)) mode = 'flip';
       const bar = h('div', { class: 'seg study-modes', role: 'radiogroup', 'aria-label': t('study.mode') });
@@ -152,10 +151,19 @@
       const b = U.iconBtn('speaker', t('card.listen'), () => { b.classList.add('busy'); LR.tts.speak(text, lang).catch((e) => LR.card.speechError(e, lang)).finally(() => b.classList.remove('busy')); }, 'ghost');
       return b;
     }
+    /** The answer: the dictionary meaning first; last, the form met in the book and what it meant there. */
+    function inBook(v) {
+      const m = String(v.meaning || '').trim(), c = String(v.ctx || '').trim();
+      const form = v.form && !same(v.form, v.word) ? v.form : '';
+      const there = m && c && !same(m, c) ? c : '';
+      if (!form && !there) return null;
+      return h('div', { class: 'fc-ctx', dir: 'auto' }, h('span', { class: 'lab' }, t('card.inSentence')), form ? h('b', { lang: v.lang }, form) : null, form && there ? ' — ' : null, there ? h('span', { lang: v.tgt || '' }, there) : null);
+    }
     function backSide(v) {
+      const m = meaningOf(v);
       return h('div', { class: 'fc-back' },
-        h('div', { class: 'fc-meaning', lang: v.tgt || '', dir: 'auto' }, v.meaning ? h('mark', null, v.meaning) : h('span', { class: 'muted' }, t('study.noMeaning'))),
-        v.lemma && !same(v.lemma, v.word) ? h('div', { class: 'fc-lemma', lang: v.lang }, v.lemma) : null,
+        h('div', { class: 'fc-meaning', lang: v.tgt || '', dir: 'auto' }, m ? h('mark', null, m) : h('span', { class: 'muted' }, t('study.noMeaning'))),
+        inBook(v),
         v.sentenceT ? h('p', { class: 'fc-trans', lang: v.tgt || '', dir: 'auto' }, v.sentenceT) : null);
     }
 
@@ -179,28 +187,30 @@
         }
       } else if (mode === 'choose') {
         card.append(h('div', { class: 'fc-word', lang: v.lang, dir: 'auto' }, v.word, speakBtn(v.word, v.lang)), sentenceNode(v, false));
-        if (!v._opts) v._opts = shuffle([v.meaning.trim()].concat(decoys(v, all)));
+        if (!v._opts) v._opts = shuffle([meaningOf(v)].concat(decoys(v, all)));
         const list = h('div', { class: 'fc-options', role: 'group' });
         v._opts.forEach((m, i) => {
-          const right = same(m, v.meaning);
+          const right = same(m, meaningOf(v));
           const b = h('button', { class: 'fc-opt' + (answered !== null ? (right ? ' right' : (answered === i ? ' wrong' : '')) : ''), type: 'button', lang: v.tgt || '', disabled: answered !== null ? true : null,
             onclick: () => { answered = i; draw(); } }, h('span', { class: 'fc-key', 'aria-hidden': 'true' }, String(i + 1)), h('span', null, m));
           list.appendChild(b);
         });
         card.appendChild(list);
         if (answered !== null) {
-          const knew = same(v._opts[answered], v.meaning);
+          const knew = same(v._opts[answered], meaningOf(v));
+          const more = inBook(v); if (more) card.appendChild(more);
           if (v.sentenceT) card.appendChild(h('p', { class: 'fc-trans', lang: v.tgt || '', dir: 'auto' }, v.sentenceT));
           actions.appendChild(h('button', { class: 'pbtn fc-next', type: 'button', onclick: () => { delete v._opts; answer(knew); } }, t('study.next')));
         }
       } else {
-        card.append(h('div', { class: 'fc-meaning ask', lang: v.tgt || '', dir: 'auto' }, h('mark', null, v.meaning)), sentenceNode(v, answered === null));
+        card.append(h('div', { class: 'fc-meaning ask', lang: v.tgt || '', dir: 'auto' }, h('mark', null, meaningOf(v))), sentenceNode(v, answered === null));
         const input = h('input', { type: 'text', class: 'fc-input', lang: v.lang, autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', placeholder: t('study.typeWord'), 'aria-label': t('study.typeWord'), value: typed });
         if (answered !== null) input.readOnly = true;
         const check = () => {
           typed = input.value;
           if (!typed.trim()) { input.focus(); return; }
-          answered = same(typed, v.word) || (v.lemma && same(typed, v.lemma)) ? 'right' : (fold(typed) === fold(v.word) ? 'almost' : 'wrong');
+          // the base form is asked for; the form that stood in the sentence is right as well
+          answered = same(typed, v.word) || (v.form && same(typed, v.form)) || (v.lemma && same(typed, v.lemma)) ? 'right' : (fold(typed) === fold(v.word) || (v.form && fold(typed) === fold(v.form)) ? 'almost' : 'wrong');
           draw();
         };
         input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (answered === null) check(); else answer(answered !== 'wrong'); } });
@@ -208,6 +218,7 @@
         if (answered === null) actions.appendChild(h('button', { class: 'pbtn fc-check', type: 'button', onclick: check }, t('study.check')));
         else {
           card.appendChild(h('p', { class: 'fc-verdict ' + answered, role: 'status' }, answered === 'right' ? t('study.right') : t(answered === 'almost' ? 'study.almost' : 'study.wrong', { word: v.word }), speakBtn(v.word, v.lang)));
+          const more = inBook(v); if (more) card.appendChild(more);
           if (v.sentenceT) card.appendChild(h('p', { class: 'fc-trans', lang: v.tgt || '', dir: 'auto' }, v.sentenceT));
           actions.appendChild(h('button', { class: 'pbtn fc-next', type: 'button', onclick: () => answer(answered !== 'wrong') }, t('study.next')));
         }
@@ -244,7 +255,7 @@
         else if (flipped && (e.key === 'ArrowLeft' || e.key === '1')) { e.preventDefault(); answer(false); }
       } else if (mode === 'choose' && !inField) {
         if (answered === null && /^[1-4]$/.test(e.key) && cur._opts && cur._opts[Number(e.key) - 1] !== undefined) { e.preventDefault(); answered = Number(e.key) - 1; draw(); }
-        else if (answered !== null && (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowRight')) { e.preventDefault(); const v = cur, knew = same(v._opts[answered], v.meaning); delete v._opts; answer(knew); }
+        else if (answered !== null && (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowRight')) { e.preventDefault(); const v = cur, knew = same(v._opts[answered], meaningOf(v)); delete v._opts; answer(knew); }
       }
     }
     document.addEventListener('keydown', onKey, true);

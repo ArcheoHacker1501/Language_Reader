@@ -60,6 +60,8 @@
     if (last && await LR.db.get('books', last)) await openBook(last); else await showLibrary();
     document.body.classList.add('ready');
     checkIncoming();
+    // words saved before 3.0 are filed under their base form, once
+    LR.vocab.migrate().then((n) => { if (n) U.toast(t('vocab.migrated', { n }), { ms: 7000 }); }).catch((e) => console.warn('saved words', e));
     // installed web app opened through "Open with" (File Handling API)
     if ('launchQueue' in root && root.launchQueue.setConsumer) {
       root.launchQueue.setConsumer(async (params) => {

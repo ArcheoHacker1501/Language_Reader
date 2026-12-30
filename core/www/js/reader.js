@@ -602,7 +602,7 @@
             h('button', { class: 'tbtn', type: 'button', onclick: () => { ov.close(); LR.ui.openVocab({ bookId: book.id }); } }, t('drawer.wordsMore'))));
           mine.forEach((v) => body.appendChild(h('div', { class: 'row-wrap' },
             h('button', { class: 'row', type: 'button', onclick: () => { ov.close(); goTo({ b: v.b, o: v.o || 0 }, { flash: true }); } },
-              h('span', { class: 'row-main' }, h('span', { class: 'quote', lang: book.lang }, v.word), h('span', { class: 'row-sub', lang: v.tgt || '' }, v.meaning || '—'))),
+              h('span', { class: 'row-main' }, h('span', { class: 'quote', lang: book.lang }, v.word), h('span', { class: 'row-sub', lang: v.tgt || '' }, LR.vocab.meaningOf(v) || '—'))),
             U.iconBtn('trash', t('common.delete'), async () => { await LR.vocab.remove(v); draw('words'); }, 'ghost'))));
         });
       } else if (which === 'bm') {
@@ -694,6 +694,7 @@
     book.opened = Date.now();
     persist();
     LR.settings.set('lastBook', id);
+    if (LR.lemma) LR.lemma.warm(book.lang);   // base forms: have the table of this language at hand
     els.viewport.focus({ preventScroll: true });
   }
   async function close(keepLast) {

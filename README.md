@@ -25,14 +25,19 @@ Earlier versions are on the [releases page](https://github.com/ArcheoHacker1501/
 
 - **Your own books.** PDF and EPUB files are turned into a book on the device: chapters, table of
   contents and cover are kept, page headers and line breaks of the PDF are cleaned away.
-- **Tap a word.** The meaning in the sentence comes first, marked like a highlighter; other
-  meanings and the dictionary entry follow. A speaker button reads the word or the sentence.
+- **Tap a word.** The card gives the base form of the word and what the dictionary says about it
+  first; what the word means in that sentence follows, marked like a highlighter. A speaker button
+  reads the word or the sentence.
 - **Hidden translation.** The sentence is translated but blacked out until you press *Show translation*.
 - **Works offline (new in 2.0).** Download a language pack once and words and whole sentences are
   translated on the device itself, with no connection and no daily limit.
 - **Flashcards (new in 2.0).** The words you save are kept book by book and can be studied inside
   the app: turn the card, choose among four meanings or write the word. Words you miss come back
   sooner, words you know after longer and longer pauses.
+- **Base forms (new in 3.0).** A word is saved in the form a dictionary lists: *gidiyordum* as
+  *gitmek*, *andavano* as *andare*, *Häuser* as *Haus*. One flashcard per word, with the dictionary
+  meaning first and the form and meaning met in the book last. Turkish is analysed on the device,
+  sentence by sentence; 28 more languages use word lists that come with the app. No connection needed.
 
 ## Where the meanings come from
 
@@ -116,4 +121,8 @@ the [Literata](https://github.com/googlefonts/literata) typeface (SIL Open Font 
 [meSpeak.js](https://www.masswerk.at/mespeak/) with eSpeak (GPL) as an offline fallback voice, and the
 [Bergamot translator](https://github.com/browsermt/bergamot-translator) (MPL 2.0); the language packs are
 Firefox Translations models by Mozilla (MPL 2.0).
+The base forms of Turkish words are found with the lexicon, the rules and the model of
+[Zemberek-NLP](https://github.com/ahmetaa/zemberek-nlp) (Apache-2.0); those of 28 other languages come from the word
+lists of [simplemma](https://github.com/adbar/simplemma) (MIT), whose sources and licences are listed in
+`core/www/lemma/NOTICE.txt`.
 The desktop apps are built on [Electron](https://www.electronjs.org/) (MIT). Licence texts are in `core/www/vendor`.

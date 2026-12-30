@@ -5,6 +5,8 @@
 
 # Third-party files are kept byte for byte as their authors published them
 core/www/vendor/** -text
+# So is the data for base forms (word tables, the Turkish lexicon and model)
+core/www/lemma/** -text
 
 *.png binary
 *.ico binary

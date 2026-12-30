@@ -210,8 +210,9 @@
     about.append(
       h('p', null, 'Language Reader ' + LR.version),
       h('p', { class: 'help' }, t('set.license')),
-      src ? h('p', null, h('a', { href: src, onclick: (e) => { e.preventDefault(); LR.platform.openExternal(src); } }, src)) : null,
-      h('p', { class: 'help' }, t('set.credits')));
+      src ? h('p', null, h('a', { href: src, onclick: (e) => { e.preventDefault(); LR.platform.openExternal(src); } }, src)) : '',
+      h('p', { class: 'help' }, t('set.credits')),
+      h('p', { class: 'help' }, t('set.credits3')));
 
     const ov = UI.sheet({ title: t('set.title'), side: 'right', cls: 'settings-panel', content: body, focus: false, onClose: () => packs._dispose() });
     if (jump) setTimeout(() => { const el = body.querySelector('#set-' + jump); if (el) el.scrollIntoView({ block: 'start' }); }, 60);
@@ -239,6 +240,8 @@
     for (const v of data.vocab || []) { if (v.bookId && map.has(v.bookId)) v.bookId = map.get(v.bookId); await LR.db.put('vocab', v); words++; }
     if (data.settings) { const keep = LR.settings.get('aiKey'); await LR.settings.replaceAll(Object.assign({}, data.settings, { aiKey: keep })); LR.i18n.setLang(LR.settings.get('ui')); UI.applyTheme(); }
     LR.vocab.reset();
+    // a backup made before 3.0 holds the words as they stood in the text
+    try { await LR.vocab.migrate(); } catch (e) { console.warn(e); }
     LR.bus.emit('books-changed');
     return { notes, words };
   }
@@ -254,9 +257,19 @@
     const titleOf = (id) => { const b = books.find((x) => x.id === id); if (b) return b.title; const v = all.find((x) => x.bookId === id); return (v && v.bookTitle) || t('vocab.otherBook'); };
     let book = opts.bookId || '*';          // '*' every book, '' words that belong to no book
     const rows = () => all.filter((v) => book === '*' || (v.bookId || '') === book);
-    const tsv = (list, withSentence) => list.map((v) => [v.word, v.meaning || '', withSentence ? v.sentence || '' : null, withSentence ? v.sentenceT || '' : null].filter((x) => x !== null).map((x) => String(x).replace(/[\t\r\n]+/g, ' ')).join('\t')).join('\n');
+    // base form, dictionary meaning; with sentences: sentence, its translation, then the form met in the book and its meaning there
+    const tsv = (list, withSentence) => list.map((v) => [v.word, LR.vocab.meaningOf(v)].concat(withSentence ? [v.sentence || '', v.sentenceT || '', v.form || v.word, v.ctx || ''] : [])
+      .map((x) => String(x).replace(/[\t\r\n]+/g, ' ')).join('\t')).join('\n');
     const fileBase = () => (book && book !== '*' ? titleOf(book).replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60) + ' - ' : 'language-reader-');
     const study = () => { const r = rows(); if (r.length) LR.study.open({ words: r, title: book && book !== '*' ? titleOf(book) : '' }); };
+    const posLabel = (p) => { const k = 'pos.' + String(p).toLowerCase(), x = t(k); return x === k ? p : x; };
+    const differ = (a, b) => String(a || '').trim().toLocaleLowerCase() !== String(b || '').trim().toLocaleLowerCase();
+    /** Last line of a row: the form met in the book and what it meant in that sentence. */
+    const inBook = (v) => {
+      const form = v.form && differ(v.form, v.word) ? v.form : '', there = v.meaning && v.ctx && differ(v.meaning, v.ctx) ? v.ctx : '';
+      if (!form && !there) return null;
+      return h('div', { class: 'vctx', dir: 'auto' }, h('span', { class: 'lab' }, t('card.inSentence')), form ? h('span', { lang: v.lang }, form) : null, form && there ? ' — ' : null, there ? h('span', { lang: v.tgt || '' }, there) : null);
+    };
 
     const drawTools = () => {
       tools.replaceChildren();
@@ -265,8 +278,9 @@
       if (book !== '*' && !ids.includes(book)) ids.push(book);
       const options = [{ value: '*', label: t('vocab.allBooks') + ' (' + all.length + ')' }].concat(ids.map((id) => ({ value: id, label: (id ? titleOf(id) : t('vocab.noBook')) + ' (' + all.filter((v) => (v.bookId || '') === id).length + ')' })));
       const r = rows(), due = r.filter((v) => LR.study.isDue(v, Date.now())).length;
+      // with one book there is no chooser (a missing piece must not be handed to append: it would be written out as "null")
+      if (ids.length > 1 || book !== '*') tools.append(select(options, book, (v) => { book = v; draw(); }));
       tools.append(
-        ids.length > 1 || book !== '*' ? select(options, book, (v) => { book = v; draw(); }) : null,
         h('button', { class: 'pbtn study-go', type: 'button', disabled: r.length ? null : true, html: LR.icon('cards', 18) + '<span>' + U.esc(t('study.study')) + '</span>' + (due ? '<span class="due">' + U.esc(t('study.dueN', { n: due })) + '</span>' : ''), onclick: study }),
         h('button', { class: 'sbtn', type: 'button', html: LR.icon('download', 18) + '<span>' + U.esc(t('vocab.exportWords')) + '</span>', onclick: () => { if (rows().length) U.download(fileBase() + 'words.tsv', tsv(rows(), false), 'text/tab-separated-values'); } }),
         h('button', { class: 'sbtn', type: 'button', html: LR.icon('download', 18) + '<span>' + U.esc(t('vocab.exportFull')) + '</span>', onclick: () => { if (rows().length) U.download(fileBase() + 'words-sentences.tsv', tsv(rows(), true), 'text/tab-separated-values'); } }));
@@ -278,8 +292,9 @@
       if (!r.length) { listEl.appendChild(h('p', { class: 'muted pad' }, t(book !== '*' && all.length ? 'study.empty' : 'vocab.empty'))); return; }
       r.forEach((v) => listEl.appendChild(h('div', { class: 'vrow' },
         h('div', { class: 'vmain' },
-          h('div', { class: 'vword' }, h('span', { lang: v.lang, dir: 'auto' }, v.word), v.lemma && v.lemma.toLowerCase() !== v.word.toLowerCase() ? h('i', { lang: v.lang }, v.lemma) : null),
-          h('div', { class: 'vmean', lang: v.tgt || '', dir: 'auto' }, v.meaning || '—'),
+          h('div', { class: 'vword' }, h('span', { lang: v.lang, dir: 'auto' }, v.word), v.pos ? h('i', null, posLabel(v.pos)) : null),
+          h('div', { class: 'vmean', lang: v.tgt || '', dir: 'auto' }, LR.vocab.meaningOf(v) || '—'),
+          inBook(v),
           v.sentence ? h('div', { class: 'vsent', lang: v.lang, dir: 'auto' }, v.sentence) : null),
         v.bookId && books.some((b) => b.id === v.bookId) ? U.iconBtn('book', t('vocab.goTo'), () => { ov.close(); LR.study.goToWord(v); }, 'ghost') : null,
         U.iconBtn('speaker', t('card.listen'), () => LR.tts.speak(v.word, v.lang).catch((e) => LR.card.speechError(e, v.lang)), 'ghost'),

@@ -12,6 +12,9 @@
  * It comes first when the reader chose it and a pack is installed, and steps in for the online
  * services when they cannot be reached.
  *
+ * Since 3.0 every answer has two parts: what a dictionary says about the base form of the word
+ * (lemma.js finds it on the device: gidiyordum → gitmek), and what the word means in this sentence.
+ *
  * Licensed under GPL-3.0-or-later. */
 (function (root) {
   'use strict';
@@ -218,7 +221,8 @@
     return Array.from(new Set(out)).slice(0, 46);
   }
 
-  async function dictionary(word, src) {
+  /** `exact`: the word is a base form already, so no guessing of shorter stems. */
+  async function dictionary(word, src, exact) {
     if (!LR.settings.get('wiktionary')) return null;
     const base = word.replace(/[’ʼ]/g, "'");
     const tries = [base];
@@ -228,7 +232,7 @@
     if (ap > 1) tries.push(lc.slice(0, ap), base.slice(0, ap)); // İsa'ya → İsa
     let found = null;
     for (const t of Array.from(new Set(tries))) { found = await wkDefinition(t, src); if (found) break; }
-    if (!found && !(LR.langs.get(src) || {}).cjk && lc.length >= 4) {
+    if (!found && !exact && !(LR.langs.get(src) || {}).cjk && lc.length >= 4) {
       const key = 'wkstem|' + src + '|' + lc;
       let stem = await cacheGet(key);
       if (stem === undefined) {
@@ -282,23 +286,25 @@
     required: ['lemma', 'pos', 'context', 'meanings', 'note', 'sentence']
   };
 
-  function aiPrompt(q) {
+  function aiPrompt(q, base) {
     const sl = LR.langs.get(q.src), tl = LR.langs.get(q.tgt);
     const S = sl ? sl.en : q.src, T = tl ? tl.en : q.tgt;
     const system = 'You are a careful bilingual dictionary for language learners. You answer with one JSON object and nothing else.';
+    const forms = base && base.known ? [base.lemma].concat(base.alts || []).filter(Boolean).slice(0, 5) : [];
     const user = [
       'Text language: ' + S + '. Explain in: ' + T + '.',
       'Sentence: ' + JSON.stringify(q.sentence),
       (q.phrase ? 'Selected phrase: ' : 'Word: ') + JSON.stringify(q.word),
+      forms.length && !q.phrase ? 'A morphological analysis proposes ' + (forms.length > 1 ? 'these dictionary forms' : 'this dictionary form') + ': ' + forms.map((f) => JSON.stringify(f)).join(', ') + '. Use the one that fits this sentence; give another only if none is right.' : null,
       '',
       'Return a JSON object with exactly these keys:',
-      '"lemma": the dictionary form of the ' + (q.phrase ? 'phrase (or the phrase itself)' : 'word') + ', in ' + S + ';',
+      '"lemma": the dictionary form of the ' + (q.phrase ? 'phrase (or the phrase itself)' : 'word') + ', in ' + S + (q.phrase ? ';' : ' (verbs in the infinitive' + (q.src === 'tr' ? ' ending in -mak or -mek' : '') + ', nouns in the nominative singular, adjectives in their basic form);'),
       '"pos": its part of speech, written in ' + T + ', lower case;',
+      '"meanings": what a bilingual dictionary lists for the lemma: up to five short ' + T + ' translations, the most common first, including the one that fits here;',
       '"context": what it means in THIS sentence, as a short ' + T + ' translation (one to six words, no explanation);',
-      '"meanings": up to five other common meanings of the lemma, each a short ' + T + ' translation; leave out the one given in "context";',
       '"note": one short remark in ' + T + ' on the form used here (tense, case, suffixes, idiom), or "";',
       '"sentence": a natural ' + T + ' translation of the whole sentence.'
-    ].join('\n');
+    ].filter((x) => x !== null).join('\n');
     return { system, user };
   }
 
@@ -352,13 +358,13 @@
     return fail('ai-error', { status: e.status, detail: String(msg).slice(0, 200) });
   }
 
-  async function aiWord(q) {
+  async function aiWord(q, base) {
     const c = aiConfig();
-    const key = 'ai|' + c.model + '|' + q.src + '|' + q.tgt + '|' + U.hash(q.sentence) + '|' + q.wStart + '|' + q.word;
+    const key = 'ai3|' + c.model + '|' + q.src + '|' + q.tgt + '|' + U.hash(q.sentence) + '|' + q.wStart + '|' + q.word;
     const hit = await cacheGet(key);
     if (hit !== undefined) return hit;
     return once(key, async () => {
-      const p = aiPrompt(q);
+      const p = aiPrompt(q, base);
       const o = parseJsonLoose(await aiCall(p.system, p.user, AI_SCHEMA, 1024));
       const str = (v) => (typeof v === 'string' ? v.trim() : '');
       const res = {
@@ -366,6 +372,23 @@
         meanings: (Array.isArray(o.meanings) ? o.meanings : []).map(str).filter(Boolean).slice(0, 6)
       };
       if (!res.context && !res.sentence) throw fail('ai-format');
+      cachePut(key, res);
+      return res;
+    });
+  }
+
+  /** The dictionary meanings of a base form the reader picked by hand. */
+  async function aiMeanings(lemma, src, tgt) {
+    const c = aiConfig();
+    const key = 'aim|' + c.model + '|' + src + '|' + tgt + '|' + lemma;
+    const hit = await cacheGet(key);
+    if (hit !== undefined) return hit;
+    return once(key, async () => {
+      const S = (LR.langs.get(src) || {}).en || src, T = (LR.langs.get(tgt) || {}).en || tgt;
+      const o = parseJsonLoose(await aiCall('You are a careful bilingual dictionary for language learners. You answer with one JSON object and nothing else.',
+        S + ' word: ' + JSON.stringify(lemma) + '\nReturn a JSON object with the keys "pos" (its part of speech, written in ' + T + ', lower case) and "meanings" (what a bilingual dictionary lists for it: up to five short ' + T + ' translations, the most common first).',
+        { type: 'object', additionalProperties: false, properties: { pos: { type: 'string' }, meanings: { type: 'array', items: { type: 'string' } } }, required: ['pos', 'meanings'] }, 400));
+      const res = { pos: typeof o.pos === 'string' ? o.pos.trim() : '', meanings: (Array.isArray(o.meanings) ? o.meanings : []).map((v) => (typeof v === 'string' ? v.trim() : '')).filter(Boolean).slice(0, 6) };
       cachePut(key, res);
       return res;
     });
@@ -380,43 +403,78 @@
   /**
    * q: {word, sentence, wStart, wEnd, src, tgt, phrase?}
    * onUpdate(result) is called every time a part of the card becomes available.
+   *
+   * result.lemma / pos / alts   the base form (and other possible ones); result.base: loading | done
+   * result.dictT                what a dictionary says for the base form: {state: loading | done | none, items: []}
+   * result.context              what the word means in this sentence
+   * result.dict                 the Wiktionary entry of the base form (English definitions)
    */
   function lookupWord(q, onUpdate) {
     const res = {
-      word: q.word, engine: 'free', lemma: '', pos: '', note: '',
+      word: q.word, engine: 'free', lemma: '', pos: '', note: '', alts: [], known: false, base: q.phrase ? 'done' : 'loading',
+      dictT: { state: q.phrase ? 'none' : 'loading', items: [] },
       context: { state: 'loading', text: '', kind: '' },   // kind: context | literal
-      literal: '', meanings: [], dict: null, dictState: 'loading',
+      dict: null, dictState: 'loading',
       sentenceT: null, error: null, notice: null, hint: null
     };
-    let dead = false;
+    let dead = false, glossRun = 0, dictRun = 0;
     const emit = () => { if (!dead) onUpdate(res); };
     const engine = LR.settings.get('engine');
     const useAI = engine === 'ai' && aiReady();
     const OFF = LR.offline;
     const packs = !!(OFF && OFF.ready(q.src, q.tgt));
+    const prefer = engine === 'offline' && packs ? 'offline' : 'free';
+    const sameWord = (a, b) => lower(String(a || ''), q.src) === lower(String(b || ''), q.src);
+
+    /* the base form, found on the device */
+    const baseP = (async () => {
+      let b = null;
+      if (!q.phrase && LR.lemma) { try { b = await LR.lemma.of(q); } catch (_) { b = null; } }
+      if (b && !res.lemma) { res.lemma = b.lemma; res.pos = res.pos || b.pos; res.alts = (b.alts || []).slice(); res.known = !!b.known; }
+      if (!res.lemma && !q.phrase) res.lemma = q.word;
+      res.base = 'done';
+      emit();
+      return b;
+    })();
+
+    /** The base form on its own, translated: the packs of this device or the free service. */
+    async function gloss(lemma) {
+      const viaPack = async () => tidyGloss(await OFF.alone(lemma, q.src, q.tgt), lemma, q.tgt);
+      const viaWeb = async () => tidyGloss(await mmRaw(lemma, q.src, q.tgt), lemma, q.tgt);
+      const order = !packs ? [viaWeb] : (prefer === 'offline' ? [viaPack, viaWeb] : [viaWeb, viaPack]);
+      for (const f of order) { try { const g = await f(); if (g) return g; } catch (_) { /* try the other one */ } }
+      return '';
+    }
+    async function fillDict(lemma) {
+      const run = ++glossRun;
+      res.dictT = { state: 'loading', items: [] };
+      emit();
+      let items = [];
+      if (useAI && res.engine === 'ai') {
+        try { const m = await aiMeanings(lemma, q.src, q.tgt); items = m.meanings; if (m.pos && run === glossRun) res.pos = m.pos; } catch (_) { items = []; }
+      }
+      if (!items.length) { const g = await gloss(lemma); if (g && !sameWord(g, lemma)) items = [g]; }
+      if (run !== glossRun || dead) return;
+      res.dictT = { state: items.length ? 'done' : 'none', items };
+      emit();
+    }
 
     const free = async () => {
       res.engine = 'free';
       const win = LR.seg.clauseWindow(q.sentence, q.wStart, q.wEnd, 230);
       const whole = win.start === 0 && win.end === q.sentence.length;
-      const marked = (async () => {
-        try {
-          const r = await mtMarked(q.sentence.slice(win.start, win.end), q.wStart - win.start, q.wEnd - win.start, q.src, q.tgt);
-          if (whole && r.plain) { res.sentenceT = r.plain; cachePut('st|' + q.src + '|' + q.tgt + '|' + q.sentence, r.plain); }
-          return r;
-        } catch (e) { if (e.code === 'quota' || e.code === 'offline') throw e; return null; }
-      })();
-      const literal = q.phrase ? Promise.resolve('') : mmRaw(q.word, q.src, q.tgt).then((t) => tidyGloss(t, q.word, q.tgt)).catch(() => '');
       try {
-        const m = await marked;
-        if (m && m.context) { res.context = { state: 'done', text: m.context, kind: 'context' }; emit(); }
-        const lit = await literal;
-        res.literal = lit;
-        if (!(m && m.context)) {
-          if (lit) res.context = { state: 'done', text: lit, kind: 'literal' };
-          else res.context = { state: 'error', text: '', kind: '' };
+        let m = null;
+        try {
+          m = await mtMarked(q.sentence.slice(win.start, win.end), q.wStart - win.start, q.wEnd - win.start, q.src, q.tgt);
+          if (whole && m.plain) { res.sentenceT = m.plain; cachePut('st|' + q.src + '|' + q.tgt + '|' + q.sentence, m.plain); }
+        } catch (e) { if (e.code === 'quota' || e.code === 'offline') throw e; m = null; }
+        if (m && m.context) res.context = { state: 'done', text: m.context, kind: 'context' };
+        else {
+          // the word could not be matched inside the sentence: the word as written, on its own
+          const lit = q.phrase ? '' : await mmRaw(q.word, q.src, q.tgt).then((t) => tidyGloss(t, q.word, q.tgt)).catch(() => '');
+          res.context = lit ? { state: 'done', text: lit, kind: 'literal' } : { state: 'error', text: '', kind: '' };
         }
-        if (res.literal && res.context.text && res.literal.toLowerCase() === res.context.text.toLowerCase()) res.literal = '';
         res.error = null;
       } catch (e) {
         res.context = { state: 'error', text: '', kind: '' };
@@ -436,14 +494,14 @@
         const an = await OFF.analyze(q.sentence.slice(win.start, win.end), q.src, q.tgt);
         if (whole && an.t) { res.sentenceT = an.t; cachePut('st|' + q.src + '|' + q.tgt + '|' + q.sentence, an.t); }
         const inCtx = tidyGloss(OFF.meaningOf(an, q.wStart - win.start, q.wEnd - win.start, q.tgt), q.word, q.tgt);
-        if (inCtx) { res.context = { state: 'done', text: inCtx, kind: 'context' }; res.error = null; emit(); }
-        let lit = '';
-        try { lit = tidyGloss(await OFF.alone(q.word, q.src, q.tgt), q.word, q.tgt); } catch (_) { lit = ''; }
-        if (!inCtx) {
+        if (inCtx) res.context = { state: 'done', text: inCtx, kind: 'context' };
+        else {
+          let lit = '';
+          try { lit = tidyGloss(await OFF.alone(q.word, q.src, q.tgt), q.word, q.tgt); } catch (_) { lit = ''; }
           if (!lit) throw fail('service');
-          res.context = { state: 'done', text: lit, kind: 'literal' }; res.error = null;
+          res.context = { state: 'done', text: lit, kind: 'literal' };
         }
-        res.literal = lit && lit.toLowerCase() !== res.context.text.toLowerCase() && !q.phrase ? lit : '';
+        res.error = null;
         emit();
         return true;
       } catch (e) {
@@ -453,43 +511,81 @@
       }
     };
 
+    /** Wiktionary: the entry of the base form. A word the device did not recognise is looked up as written. */
     const dict = async () => {
+      const run = ++dictRun;
       if (q.phrase || q.src === 'xx' || (root.navigator && navigator.onLine === false)) { res.dictState = 'none'; emit(); return; }
       try {
-        const d = await dictionary(q.word, q.src);
+        const sure = res.known && !!res.lemma;
+        let d = await dictionary(sure ? res.lemma : q.word, q.src, sure);
+        if (!d && sure && !sameWord(res.lemma, q.word)) d = await dictionary(q.word, q.src);
+        if (run !== dictRun) return;
         res.dict = d; res.dictState = d ? 'done' : 'none';
-        if (d && d.lemma && !res.lemma) res.lemma = d.lemma;
         if (d && d.entries[0] && !res.pos) res.pos = d.entries[0].pos;
-      } catch (_) { res.dictState = 'none'; }
+        // the device had no base form for this word and the dictionary names one
+        if (d && d.lemma && !res.known && !sameWord(d.lemma, res.lemma)) {
+          res.lemma = d.lemma; res.known = true;
+          if (!(useAI && res.engine === 'ai')) fillDict(d.lemma);
+        }
+      } catch (_) { if (run === dictRun) res.dictState = 'none'; }
       emit();
     };
+
+    /** The reader chose another base form on the card. */
+    function rebase(lemma) {
+      lemma = String(lemma || '').trim();
+      if (!lemma || q.phrase || sameWord(lemma, res.lemma)) return;
+      const old = res.lemma;
+      res.alts = [old].concat(res.alts.filter((x) => !sameWord(x, lemma) && !sameWord(x, old))).filter(Boolean);
+      res.lemma = lemma; res.known = true; res.pos = ''; res.picked = true;
+      res.dict = null; res.dictState = useAI && res.engine === 'ai' ? 'none' : 'loading';
+      emit();
+      fillDict(lemma);
+      if (!(useAI && res.engine === 'ai')) dict();
+    }
 
     (async () => {
       if (q.src === q.tgt) {   // reading in the translation language: only the dictionary can help
         res.context = { state: 'error', text: '', kind: '' }; res.error = 'same';
+        res.dictT = { state: 'none', items: [] };
         emit();
+        await baseP;
         await dict();
         return;
       }
       if (useAI) {
         res.engine = 'ai';
         emit();
+        const b = await baseP;
         try {
-          const a = await aiWord(q);
-          res.lemma = a.lemma; res.pos = a.pos; res.note = a.note; res.meanings = a.meanings;
+          const a = await aiWord(q, b);
+          const forms = b && b.known ? [b.lemma].concat(b.alts || []) : [];
+          if (q.src === 'tr' && forms.length) {
+            // the analyzer knows the word: the AI, which reads the sentence, chooses among its readings
+            const hit = forms.find((f) => sameWord(f, a.lemma));
+            res.lemma = hit || b.lemma;
+            res.alts = forms.filter((f) => !sameWord(f, res.lemma));
+          } else if (a.lemma) {
+            res.lemma = a.lemma; res.known = true;
+            res.alts = forms.filter((f) => !sameWord(f, a.lemma));
+          }
+          res.pos = a.pos || res.pos; res.note = a.note;
+          res.dictT = { state: a.meanings.length ? 'done' : 'none', items: a.meanings };
           res.context = { state: a.context ? 'done' : 'error', text: a.context, kind: 'context' };
           if (a.sentence) { res.sentenceT = a.sentence; cachePut('st|' + q.src + '|' + q.tgt + '|' + q.sentence, a.sentence); }
           res.dictState = 'none';
           emit();
           return;
         } catch (e) {
+          res.engine = 'free';
           res.notice = e.code || 'ai-error';
           res.noticeDetail = e.detail || '';
           emit();
         }
       }
-      const d = dict();
-      if (engine === 'offline' && packs && await offline()) { await d; return; }
+      const dT = q.phrase ? Promise.resolve() : baseP.then(() => fillDict(res.lemma || q.word));
+      const d = baseP.then(dict);
+      if (engine === 'offline' && packs && await offline()) { await d; await dT; return; }
       // no pack for this language yet: the card can offer it
       if (engine === 'offline' && OFF && OFF.supported() && !packs) res.hint = 'no-pack';
       const ok = await free();
@@ -499,10 +595,10 @@
         emit();
         if (!(await offline())) { res.context = { state: 'error', text: '', kind: '' }; res.error = err || 'service'; emit(); }
       }
-      await d;
+      await d; await dT;
     })().catch((e) => console.warn(e)).finally(() => { res.settled = true; emit(); });
 
-    return { cancel() { dead = true; }, result: res };
+    return { cancel() { dead = true; }, result: res, rebase, ready: baseP };
   }
 
   /** Translation of a whole sentence (used when the reader presses "Show translation"). */
@@ -534,5 +630,5 @@
 
   async function clearCache() { memCache.clear(); await LR.db.clear('cache'); }
 
-  LR.lookup = { word: lookupWord, sentence: translateSentence, aiTest, aiReady, aiConfig, AI_PRESETS, clearCache, _mtMarked: mtMarked, _dictionary: dictionary };
+  LR.lookup = { word: lookupWord, sentence: translateSentence, aiTest, aiReady, aiConfig, AI_PRESETS, clearCache, _mtMarked: mtMarked, _dictionary: dictionary, _aiPrompt: aiPrompt, _tidy: tidyGloss };
 })(typeof window !== 'undefined' ? window : globalThis);

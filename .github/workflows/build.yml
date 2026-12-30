@@ -42,7 +42,7 @@ jobs:
           node-version: 22
       - name: JavaScript parses
         run: |
-          for f in core/www/js/*.js windows/*.js macos/*.js tools/*.js; do node --check "$f"; done
+          for f in core/www/js/*.js windows/*.js macos/*.js tools/*.js tools/lemma/*.js; do node --check "$f"; done
       - name: The two desktop shells are the same file
         run: |
           diff windows/main.js macos/main.js

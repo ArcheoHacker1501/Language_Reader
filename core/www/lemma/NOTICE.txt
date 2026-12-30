@@ -1,0 +1,57 @@
+Language Reader — data for base forms (lemmas)
+================================================
+
+The files in this folder are data, not program code. They are derived from the works listed
+below and stay under the licences of those works. The program that reads them (js/lemma.js,
+js/trmorph.js) is part of Language Reader and is licensed under GPL-3.0-or-later.
+
+How the files were made: tools/lemma/ in the source tree (scripts and a README).
+
+
+1. <code>.bin — tables "written form -> base form" for 27 languages
+-------------------------------------------------------------------
+
+en it de fr es pt nl ru pl uk cs sv da nb fi el hu ro bg hbs (Croatian, Serbian) ca la ar he fa hi id
+
+Converted, without changing their content, from the word lists of
+
+    simplemma 2.0.0 — https://github.com/adbar/simplemma
+    Copyright (c) 2021 Adrien Barbaresi and contributors (Adrien Barbaresi, Juanjo Diaz)
+    Program: MIT License.
+
+simplemma states that its word lists are derived from these sources, in order of importance:
+
+    - Lemmatization lists by Michal Měchura — https://github.com/michmech/lemmatization-lists
+      Open Database License (ODbL)
+    - Wiktionary entries packaged by the Kaikki project — https://kaikki.org/
+      Wiktionary text is available under CC BY-SA and GFDL
+    - FreeLing project — https://github.com/TALP-UPC/FreeLing
+    - spaCy lookups data — https://github.com/explosion/spacy-lookups-data
+    - UniMorph project — https://unimorph.github.io/
+    - Wikinflection corpus by Eleni Metheniti — https://github.com/lenakmeth/Wikinflection-Corpus
+      CC BY 4.0
+
+For the exact terms of each source see the `licenses` information of simplemma and the pages above.
+Each .bin file holds the same pairs as the corresponding simplemma list, packed as a minimal
+automaton; nothing was added.
+
+
+2. tr-graph.json, tr-lex.json, tr-model.bin — Turkish
+-----------------------------------------------------
+
+Exported from Zemberek-NLP through its Python port:
+
+    Zemberek-NLP — https://github.com/ahmetaa/zemberek-nlp
+    Copyright Ahmet A. Akın, Mehmet D. Akın and contributors. Apache License 2.0.
+
+    zemberek-python 0.2.3 — https://github.com/Loodos/zemberek-python
+    Copyright Loodos. Apache License 2.0.
+
+    tr-graph.json   the morphotactics (states, suffix templates, conditions) of Zemberek
+    tr-lex.json     the root lexicon of Zemberek with its stem forms; the mark "hw" on some entries
+                    (the word is a headword of its own) was added from the Turkish list of simplemma
+                    (see 1.)
+    tr-model.bin    the weights of Zemberek's ambiguity resolver, unchanged
+                    (resources/ambiguity/model-compressed)
+
+Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
