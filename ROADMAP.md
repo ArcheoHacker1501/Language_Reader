@@ -32,7 +32,9 @@ Where Language Reader stands and what is planned next.
 The Wiktionary entries of a language (part of speech and meanings) can be kept on the device
 (`.lrdict` files, Settings → Translation → "Dictionaries on this device"). They are asked first, so
 with a dictionary and a language pack nothing is sent out at all. When the dictionary explains in the
-reader's language its meanings are also the dictionary translations of the card.
+reader's language its meanings are also the dictionary translations of the card. A language can have
+two dictionaries on the device, one in the reader's language and the English one, which knows more
+words: a word the first does not have is looked up in the second.
 The files are made by `tools/build-dicts.js` in the "Dictionaries" workflow from the data of
 Wiktextract / kaikki.org and published in the release `dictionaries`. The converter was written
 against the published layout of that data and tried on sample entries; the first run of the

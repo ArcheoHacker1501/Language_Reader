@@ -57,10 +57,21 @@
       const el = box.querySelector('[data-progress]');
       if (el && active) { el.querySelector('i').style.width = active.pct + '%'; el.nextSibling.textContent = active.pct < 100 ? t('off.downloading', { pct: active.pct }) : t('off.installing'); }
     }
-    /** One language of the shelf (or one chosen from the list): ready, to download, or not made yet. */
-    function row(src, tgt) {
+    /** The English dictionary of a language, when the list also has one in the reader's own language: it knows
+     *  more words, and the app looks into it for what the other one does not have. Null when there is nothing to offer. */
+    function english(src, tgt) {
+      if (!cat || D.code(tgt) === 'en') return null;
+      const first = D.inCatalog(cat, src, tgt), en = cat.dicts.find((d) => d.from === D.code(src) && D.code(d.to) === 'en') || null;
+      if (!en || !first || first.id === en.id) return null;                 // the row above is the English one already
+      const have = D.find(src, 'en');
+      if (have && !(String(en.ver || '') > String(have.ver || ''))) return null;      // on the device and up to date: listed below
+      return row(src, tgt, en);
+    }
+    /** One language of the shelf (or one chosen from the list): ready, to download, or not made yet.
+     *  `only`: show this entry of the list (the English dictionary beside the one in the reader's language). */
+    function row(src, tgt, only) {
       const r = h('div', { class: 'pack-row' });
-      const have = D.best(src, tgt), entry = cat ? D.inCatalog(cat, src, tgt) : null;
+      const have = only ? D.find(src, only.to) : D.best(src, tgt), entry = only || (cat ? D.inCatalog(cat, src, tgt) : null);
       const explains = (to) => (D.code(to) === D.code(tgt) ? '' : t('dic.in', { lang: name(to) }));
       const main = h('div', { class: 'pack-main' }, h('div', { class: 'pack-name' }, name(src)));
       r.appendChild(main);
@@ -93,13 +104,14 @@
       box.appendChild(h('div', { class: 'pack-head' }, t('dic.head')));
       box.appendChild(h('p', { class: 'help' }, t('dic.help')));
       const langs = Array.from(new Set(books.map((b) => b.lang).filter((l) => l && l !== 'xx')));
-      langs.forEach((l) => box.appendChild(row(l, tgt)));
+      langs.forEach((l) => { box.appendChild(row(l, tgt)); const more = english(l, tgt); if (more) box.appendChild(more); });
       if (cat) {
         const others = Array.from(new Set(cat.dicts.map((d) => d.from))).filter((c) => !langs.some((l) => D.code(l) === c)).map((c) => ({ value: c, label: name(c) })).sort((x, y) => x.label.localeCompare(y.label));
         if (others.length) {
           const slot = h('div');
-          const sel = LR.ui.select([{ value: '', label: t('off.choose') }].concat(others), box.dataset.other || '', (v) => { box.dataset.other = v; slot.replaceChildren(v ? row(v, tgt) : ''); });
-          if (box.dataset.other && others.some((o) => o.value === box.dataset.other)) slot.appendChild(row(box.dataset.other, tgt));
+          const both = (v) => { const list = [row(v, tgt)], more = english(v, tgt); if (more) list.push(more); return list; };
+          const sel = LR.ui.select([{ value: '', label: t('off.choose') }].concat(others), box.dataset.other || '', (v) => { box.dataset.other = v; slot.replaceChildren(); if (v) both(v).forEach((n) => slot.appendChild(n)); });
+          if (box.dataset.other && others.some((o) => o.value === box.dataset.other)) both(box.dataset.other).forEach((n) => slot.appendChild(n));
           box.appendChild(LR.ui.field(t('dic.other'), sel));
           box.appendChild(slot);
         }

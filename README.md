@@ -75,7 +75,8 @@ Earlier versions are on the [releases page](https://github.com/ArcheoHacker1501/
   [Wiktextract](https://github.com/tatuylonen/wiktextract) and [kaikki.org](https://kaikki.org/).
   It is downloaded in Settings, or added from a file
   ([all dictionaries](https://github.com/ArcheoHacker1501/Language_Reader/releases/tag/dictionaries)),
-  and is asked before anything is sent out.
+  and is asked before anything is sent out. With a dictionary in your language and the English one
+  both on the device, a word the first does not have is looked up in the second.
 
 Your books, notes and saved words never leave the device. The only thing sent out is the word you
 tap and the sentence around it, to the service you chose. With a language pack the sentence is

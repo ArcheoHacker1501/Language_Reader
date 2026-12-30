@@ -41,19 +41,24 @@
    */
   async function lookup(word, src, tgt) {
     await init();
-    const d = best(src, tgt);
     word = String(word || '').trim();
-    if (!d || !word) return null;
+    if (!word) return null;
+    // The dictionary that explains in the reader's language first; a word it does not have is looked up in the
+    // English one as well when that is on the device too (the English Wiktionary knows many more words).
+    const dicts = [find(src, tgt), code(tgt) !== 'en' ? find(src, 'en') : null].filter(Boolean);
+    if (!dicts.length) return null;
     const keys = [norm(word)];
     try { const l = word.normalize('NFC').toLocaleLowerCase(src); if (keys.indexOf(l) < 0) keys.push(l); } catch (_) { /* unknown locale */ }
-    for (const key of keys) {
-      // (only what the piece itself holds: "constructor" is a word too, and every object has something under that name)
-      const part = await piece(d, hash(key) % d.buckets);
-      const rows = Object.prototype.hasOwnProperty.call(part, key) ? part[key] : null;
-      if (!Array.isArray(rows) || !rows.length) continue;
-      // the spelling of the text first: "Essen" before "essen" when the text has a capital
-      const exact = rows.filter((r) => r[0] === word), use = exact.length ? exact.concat(rows.filter((r) => r[0] !== word)) : rows;
-      return { id: d.id, to: d.to, word: use[0][0], entries: use.map((r) => ({ word: r[0], pos: POS[r[1]] || r[1] || '', defs: r[2] || [] })) };
+    for (const d of dicts) {
+      for (const key of keys) {
+        // (only what the piece itself holds: "constructor" is a word too, and every object has something under that name)
+        const part = await piece(d, hash(key) % d.buckets);
+        const rows = Object.prototype.hasOwnProperty.call(part, key) ? part[key] : null;
+        if (!Array.isArray(rows) || !rows.length) continue;
+        // the spelling of the text first: "Essen" before "essen" when the text has a capital
+        const exact = rows.filter((r) => r[0] === word), use = exact.length ? exact.concat(rows.filter((r) => r[0] !== word)) : rows;
+        return { id: d.id, to: d.to, word: use[0][0], entries: use.map((r) => ({ word: r[0], pos: POS[r[1]] || r[1] || '', defs: r[2] || [] })) };
+      }
     }
     return null;
   }
