@@ -467,6 +467,7 @@
     HUB, supported, init: loadIndex, list, find, route, ready, missing, codes,
     importFiles, remove, catalog, inCatalog, install,
     analyze, meaningOf, alone, text, stopEngine, langName,
+    forget: () => mem.clear(),          // "clear the look-up cache" empties what is kept in memory as well
     _tag: tag, _untag: untag, _tokens: tokens, _state: () => ({ worker: !!worker, loaded: Array.from(loaded) })
   };
   if (LR.bus) LR.bus.on('pause', () => { clearTimeout(idle); idle = setTimeout(stopEngine, 45000); });

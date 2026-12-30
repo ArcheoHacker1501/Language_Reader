@@ -10,13 +10,13 @@ bookmarks and collect the words you want to remember. It is made for Android tab
 and for Windows, works in any modern browser, and has experimental macOS and iOS versions.
 Your books stay on your device.
 
-**Download version 3.0.0** — click the file for your system and the download starts:
+**Download version 4.0.0** — click the file for your system and the download starts:
 
-- **Windows:** [Language-Reader-Setup-3.0.0.exe](https://github.com/ArcheoHacker1501/Language_Reader/releases/download/Language_Reader_3.0.0/Language-Reader-Setup-3.0.0.exe)
-- **Android:** [Language-Reader-3.0.0.apk](https://github.com/ArcheoHacker1501/Language_Reader/releases/download/Language_Reader_3.0.0/Language-Reader-3.0.0.apk)
-- **macOS, Apple silicon:** [Language-Reader-3.0.0-mac-arm64.dmg](https://github.com/ArcheoHacker1501/Language_Reader/releases/download/Language_Reader_3.0.0/Language-Reader-3.0.0-mac-arm64.dmg)
-- **macOS, Intel:** [Language-Reader-3.0.0-mac-x64.dmg](https://github.com/ArcheoHacker1501/Language_Reader/releases/download/Language_Reader_3.0.0/Language-Reader-3.0.0-mac-x64.dmg)
-- **iPhone and iPad:** [Language-Reader-3.0.0-ios-unsigned.ipa](https://github.com/ArcheoHacker1501/Language_Reader/releases/download/Language_Reader_3.0.0/Language-Reader-3.0.0-ios-unsigned.ipa)
+- **Windows:** [Language-Reader-Setup-4.0.0.exe](https://github.com/ArcheoHacker1501/Language_Reader/releases/download/Language_Reader_4.0.0/Language-Reader-Setup-4.0.0.exe)
+- **Android:** [Language-Reader-4.0.0.apk](https://github.com/ArcheoHacker1501/Language_Reader/releases/download/Language_Reader_4.0.0/Language-Reader-4.0.0.apk)
+- **macOS, Apple silicon:** [Language-Reader-4.0.0-mac-arm64.dmg](https://github.com/ArcheoHacker1501/Language_Reader/releases/download/Language_Reader_4.0.0/Language-Reader-4.0.0-mac-arm64.dmg)
+- **macOS, Intel:** [Language-Reader-4.0.0-mac-x64.dmg](https://github.com/ArcheoHacker1501/Language_Reader/releases/download/Language_Reader_4.0.0/Language-Reader-4.0.0-mac-x64.dmg)
+- **iPhone and iPad:** [Language-Reader-4.0.0-ios-unsigned.ipa](https://github.com/ArcheoHacker1501/Language_Reader/releases/download/Language_Reader_4.0.0/Language-Reader-4.0.0-ios-unsigned.ipa)
   (unsigned, it cannot be installed by tapping it: see [Installing on iPhone and iPad](#installing-on-iphone-and-ipad))
 
 Earlier versions are on the [releases page](https://github.com/ArcheoHacker1501/Language_Reader/releases).
@@ -38,6 +38,18 @@ Earlier versions are on the [releases page](https://github.com/ArcheoHacker1501/
   *gitmek*, *andavano* as *andare*, *Häuser* as *Haus*. One flashcard per word, with the dictionary
   meaning first and the form and meaning met in the book last. Turkish is analysed on the device,
   sentence by sentence; 28 more languages use word lists that come with the app. No connection needed.
+- **New in 4.0.**
+  - *Saved words in the text:* every form of a word you saved is marked with a dotted line while you read.
+  - *Ambiguous words:* when a form belongs to more than one dictionary word (*stato*: essere, stare,
+    stato), the card offers the others and the word as written; one tap changes the base form.
+    A saved word can also be corrected by hand.
+  - *How a Turkish word is built:* *evlerimizden* = ev + ler (plural) + imiz (our) + den (from).
+  - *Flashcards the other way round* (from the meaning to the word), *statistics* (words per book,
+    learned words, days in a row) and a ready *Anki deck* (.apkg) with the sentence and the word marked.
+  - *Dictionaries without a connection:* the Wiktionary entries of a language can be downloaded once
+    and are then read on the device.
+  - *Updates from inside the app:* on Windows and Android the app finds a new version, downloads it,
+    checks it and installs it over the old one. Books, notes and saved words stay.
 
 ## Where the meanings come from
 
@@ -57,10 +69,20 @@ Earlier versions are on the [releases page](https://github.com/ArcheoHacker1501/
   a short grammar note, from Anthropic, OpenAI, Google Gemini, OpenRouter or a local Ollama. You
   pay your provider; the key stays on your device.
 
+- **Dictionaries on the device (from 4.0):** a dictionary file holds the Wiktionary entries of one
+  language (part of speech and meanings, in English or, where that edition exists, in your language),
+  taken from [Wiktionary](https://www.wiktionary.org/) through
+  [Wiktextract](https://github.com/tatuylonen/wiktextract) and [kaikki.org](https://kaikki.org/).
+  It is downloaded in Settings, or added from a file
+  ([all dictionaries](https://github.com/ArcheoHacker1501/Language_Reader/releases/tag/dictionaries)),
+  and is asked before anything is sent out.
+
 Your books, notes and saved words never leave the device. The only thing sent out is the word you
 tap and the sentence around it, to the service you chose. With a language pack the sentence is
 translated on the device; only the word itself still goes to Wiktionary for its dictionary entry,
-and that can be switched off. There are no accounts, ads or statistics.
+and that can be switched off; with a dictionary on the device not even that. Once a day the app reads
+the list of releases of this repository to see whether a new version exists (this too can be switched
+off). There are no accounts, ads or usage statistics.
 
 ## Installing on iPhone and iPad
 
@@ -88,7 +110,7 @@ Your data → Save a backup* now and then for your notes, bookmarks and saved wo
 
 ### 2. The app itself: sign the .ipa with your Apple ID
 
-`Language-Reader-3.0.0-ios-unsigned.ipa` cannot be installed by tapping it. A sideloading tool on
+`Language-Reader-4.0.0-ios-unsigned.ipa` cannot be installed by tapping it. A sideloading tool on
 a computer signs it with your Apple ID and puts it on the device. You need a Windows PC or a Mac,
 a cable and an Apple ID; a free one is enough.
 
@@ -124,5 +146,9 @@ Firefox Translations models by Mozilla (MPL 2.0).
 The base forms of Turkish words are found with the lexicon, the rules and the model of
 [Zemberek-NLP](https://github.com/ahmetaa/zemberek-nlp) (Apache-2.0); those of 28 other languages come from the word
 lists of [simplemma](https://github.com/adbar/simplemma) (MIT), whose sources and licences are listed in
-`core/www/lemma/NOTICE.txt`.
+`core/www/lemma/NOTICE.txt`. The other base forms of ambiguous words (4.0) were selected from
+[UniMorph](https://unimorph.github.io/) (CC BY-SA 3.0) and the
+[lemmatization lists](https://github.com/michmech/lemmatization-lists) of Michal Měchura (ODbL), see the same file.
+Anki decks are written with [sql.js](https://github.com/sql-js/sql.js) (MIT), SQLite compiled to WebAssembly.
+The dictionaries that work offline hold text of Wiktionary (CC BY-SA 4.0 and GFDL).
 The desktop apps are built on [Electron](https://www.electronjs.org/) (MIT). Licence texts are in `core/www/vendor`.

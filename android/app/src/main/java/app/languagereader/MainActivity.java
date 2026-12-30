@@ -17,9 +17,13 @@ package app.languagereader;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.PendingIntent;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageInstaller;
+import android.content.pm.PackageManager;
 import android.content.res.AssetManager;
 import android.database.Cursor;
 import android.graphics.Color;
@@ -45,11 +49,15 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -113,13 +121,15 @@ public class MainActivity extends Activity {
             tts = null;
         }
 
-        takeIntent(getIntent());
+        if (getIntent() != null && ACTION_INSTALL_STATUS.equals(getIntent().getAction())) installStatus(getIntent());
+        else takeIntent(getIntent());
         web.loadUrl(START_URL);
     }
 
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        if (intent != null && ACTION_INSTALL_STATUS.equals(intent.getAction())) { installStatus(intent); return; }
         if (takeIntent(intent)) js("window.LRNative&&window.LRNative.incoming()");
     }
 
@@ -237,6 +247,140 @@ public class MainActivity extends Activity {
                     });
                 }
             }).start();
+        }
+    }
+
+    /* ---------------------------------------------------------------- updating the app from inside (4.0) */
+
+    private static final String ACTION_INSTALL_STATUS = "app.languagereader.INSTALL_STATUS";
+    private volatile boolean updating = false;
+
+    /** Tells the page how the update is going: state is "progress" (detail: percent), "confirm", "failed" (detail: reason). */
+    private void updateState(final String state, final String detail) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                js("window.LRNative&&window.LRNative.update&&window.LRNative.update(" + JSONObject.quote(state) + "," + JSONObject.quote(detail == null ? "" : detail) + ")");
+            }
+        });
+    }
+
+    /**
+     * Downloads the APK of a new version, checks it and hands it to the system installer.
+     * Accepted only: a file of a GitHub release (https), with the SHA-256 the release names, for this very
+     * app (same package name, a higher version number, signed with the same key). The system then asks the
+     * reader to confirm; books, notes and saved words stay, because the app is updated, not replaced.
+     */
+    private void downloadAndInstall(final String address, final String sha256) {
+        if (updating) return;
+        if (address == null || !address.matches("^https://github\\.com/[\\w.-]+/[\\w.-]+/releases/download/[^?#]+\\.apk$")
+                || sha256 == null || !sha256.matches("^[0-9a-fA-F]{64}$")) {
+            updateState("failed", "address");
+            return;
+        }
+        updating = true;
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                File file = new File(getCacheDir(), "update.apk");
+                HttpURLConnection con = null;
+                String stage = "download";              // what a failure is called on the page
+                PackageInstaller installer = null;
+                int session_id = -1;
+                try {
+                    con = (HttpURLConnection) new URL(address).openConnection();
+                    con.setConnectTimeout(20000);
+                    con.setReadTimeout(30000);
+                    con.setInstanceFollowRedirects(true);
+                    int code = con.getResponseCode();
+                    if (code != 200 || !"https".equals(con.getURL().getProtocol())) throw new IOException("HTTP " + code);
+                    long total = con.getContentLength(), got = 0;
+                    if (total > 400L * 1024 * 1024) throw new IOException("too large");
+                    MessageDigest md = MessageDigest.getInstance("SHA-256");
+                    InputStream in = con.getInputStream();
+                    OutputStream out = new FileOutputStream(file);
+                    try {
+                        byte[] buf = new byte[65536];
+                        int n, last = -1;
+                        while ((n = in.read(buf)) > 0) {
+                            out.write(buf, 0, n);
+                            md.update(buf, 0, n);
+                            got += n;
+                            if (got > 400L * 1024 * 1024) throw new IOException("too large");
+                            int pct = total > 0 ? (int) Math.min(99, got * 100 / total) : 0;
+                            if (pct != last) { last = pct; updateState("progress", String.valueOf(pct)); }
+                        }
+                    } finally {
+                        try { out.close(); } catch (IOException ignored) { /* nothing to do */ }
+                        try { in.close(); } catch (IOException ignored) { /* nothing to do */ }
+                    }
+                    StringBuilder hex = new StringBuilder();
+                    for (byte b : md.digest()) hex.append(String.format(Locale.ROOT, "%02x", b & 0xff));
+                    if (!hex.toString().equalsIgnoreCase(sha256)) { file.delete(); updateState("failed", "damaged"); return; }
+
+                    // is it this app, newer, and signed with the same key? (the system checks the key again)
+                    stage = "install";
+                    PackageManager pm = getPackageManager();
+                    PackageInfo mine = pm.getPackageInfo(getPackageName(), PackageManager.GET_SIGNATURES);
+                    PackageInfo theirs = pm.getPackageArchiveInfo(file.getAbsolutePath(), PackageManager.GET_SIGNATURES);
+                    if (theirs == null || !getPackageName().equals(theirs.packageName)) { file.delete(); updateState("failed", "other-app"); return; }
+                    if (theirs.versionCode <= mine.versionCode) { file.delete(); updateState("failed", "not-newer"); return; }
+                    if (theirs.signatures != null && theirs.signatures.length > 0 && mine.signatures != null && mine.signatures.length > 0
+                            && !theirs.signatures[0].equals(mine.signatures[0])) { file.delete(); updateState("failed", "other-key"); return; }
+
+                    installer = pm.getPackageInstaller();
+                    PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+                    params.setAppPackageName(getPackageName());
+                    final int id = installer.createSession(params);
+                    session_id = id;
+                    PackageInstaller.Session session = installer.openSession(id);
+                    try {
+                        OutputStream to = session.openWrite("update", 0, file.length());
+                        InputStream from = new FileInputStream(file);
+                        try {
+                            byte[] buf = new byte[65536];
+                            int n;
+                            while ((n = from.read(buf)) > 0) to.write(buf, 0, n);
+                            session.fsync(to);
+                        } finally {
+                            try { from.close(); } catch (IOException ignored) { /* nothing to do */ }
+                            try { to.close(); } catch (IOException ignored) { /* nothing to do */ }
+                        }
+                        Intent back = new Intent(MainActivity.this, MainActivity.class).setAction(ACTION_INSTALL_STATUS);
+                        int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? 0x02000000 : 0);   // API 31: FLAG_MUTABLE
+                        session.commit(PendingIntent.getActivity(MainActivity.this, id, back, flags).getIntentSender());
+                    } finally {
+                        session.close();
+                    }
+                    session_id = -1;                    // handed over: the system owns the session now
+                    file.delete();
+                    updateState("confirm", "");
+                } catch (Exception e) {
+                    file.delete();
+                    if (installer != null && session_id >= 0) {
+                        try { installer.abandonSession(session_id); } catch (RuntimeException ignored) { /* already gone */ }
+                    }
+                    updateState("failed", stage);
+                } finally {
+                    if (con != null) con.disconnect();
+                    updating = false;
+                }
+            }
+        }, "update").start();
+    }
+
+    /** The system installer reports back: it wants the reader's confirmation, or it failed. */
+    private void installStatus(Intent intent) {
+        int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+        if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
+            try {
+                if (confirm != null) startActivity(confirm);
+            } catch (RuntimeException e) {
+                updateState("failed", "install");
+            }
+        } else if (status != PackageInstaller.STATUS_SUCCESS) {
+            updateState("failed", status == PackageInstaller.STATUS_FAILURE_ABORTED ? "cancelled" : "install");
         }
     }
 
@@ -468,6 +612,12 @@ public class MainActivity extends Activity {
     /* ---------------------------------------------------------------- called from the page (window.LRAndroid) */
 
     private final class Bridge {
+
+        /** Downloads and installs a new version (see downloadAndInstall). The page hears about it through LRNative.update(state, detail). */
+        @JavascriptInterface
+        public void installUpdate(String url, String sha256) {
+            downloadAndInstall(url, sha256);
+        }
 
         /** Reads text aloud. Returns "ok", "missing" (no voice for this language) or "none" (no speech engine). */
         @JavascriptInterface

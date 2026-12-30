@@ -72,3 +72,20 @@ root. `lemmaAt()` in `trmorph.js` therefore adds, after Zemberek's choice:
 
 These rules are judgement calls. They were tried on the same 21,659 sentences, reading through
 what they change; they are not measured against a hand-corrected text.
+
+
+## Other base forms of ambiguous words (4.0)
+
+`core/www/lemma/alt/<code>.bin` lists, for written forms that can belong to more than one dictionary word,
+the base forms that the main table does not give. The card offers them as "Other base forms".
+
+```
+git clone --depth 1 https://github.com/michmech/lemmatization-lists lists
+mkdir um && for c in eng ita deu fra spa por nld rus pol ukr ces swe dan nob fin ell hun ron bul hbs cat lat ara heb fas hin ind; do git clone --depth 1 https://github.com/unimorph/$c um/$c; done
+pip install simplemma==2.0.0
+python3 tools/lemma/build-alts.py lists um          # writes the tables and tools/lemma/alts.json
+node tools/lemma/verify-alts.js                     # reads them back through js/lemma.js
+```
+
+Only words that the main table itself has as a base form are offered, and never a longer word that merely
+ends with the form ("anessen" for "essen"). Licences of the sources: `core/www/lemma/NOTICE.txt`.

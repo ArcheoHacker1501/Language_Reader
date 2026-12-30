@@ -422,6 +422,22 @@
     }
     const longest = (list) => list.reduce((p, c) => (c.stem.length > p.stem.length ? c : p));
     const stripCirc = (s) => s.replace(/[âîû]/g, (c) => CIRC[c]);
+    /**
+     * The pieces a word is made of: [{x: letters, m: name}] - the stem first (m: 'Stem'), then every ending that is written.
+     * The plural of a verb is named 'A3plV' (they), an imperative without ending is kept (x: '').
+     */
+    function parts(a) {
+      const out = [{ x: a.ms[0].x, m: 'Stem' }];
+      let verb = a.item.pos === 'Verb';
+      for (let i = 1; i < a.ms.length; i++) {
+        const d = a.ms[i], n = mname(d);
+        if (POSM.has(n)) { verb = n === 'Verb'; continue; }
+        if (n === 'Zero' || n === 'Dup') continue;
+        if (d.x === '') { if (n === 'Imp') out.push({ x: '', m: n }); continue; }
+        out.push({ x: d.x, m: n === 'A3pl' && verb ? 'A3plV' : n });
+      }
+      return out;
+    }
     /** The dictionary form that an analysis stands for, written as the text writes it. */
     function baseOf(a, tok) {
       const head = tok.replace(/['’].*$/, ''), low = trLower(head), proper = a.item.spos === 'ProperNoun';
@@ -507,14 +523,18 @@
         best = lexicalized(best, list);
       }
       const b = baseOf(best, tok), alts = [];
+      // the pieces of the word, for the chosen reading and for the other base forms
+      const morph = Object.create(null);
+      morph[b.lemma] = parts(best);
+      for (const a of list) { const x = baseOf(a, tok).lemma; if (!morph[x]) morph[x] = parts(a); }
       for (const a of list) { const x = baseOf(a, tok).lemma; if (x !== b.lemma && alts.indexOf(x) < 0) alts.push(x); }
       for (const a of candidates(tok)) { const x = a.item.lemma; if (a.item.spos !== 'ProperNoun' && x !== b.lemma && alts.indexOf(x) < 0) alts.push(x); }
       const POS_NAME = { Adj: 'Adjective', Adv: 'Adverb', Num: 'Numeral', Pron: 'Pronoun', Postp: 'PostPositive', Conj: 'Conjunction', Det: 'Determiner', Interj: 'Interjection' };
       b.pos = POS_NAME[b.pos] || b.pos;
-      return { lemma: b.lemma, pos: b.pos, proper: best.item.spos === 'ProperNoun', known: true, alts: alts.slice(0, 5), analysis: best, model };
+      return { lemma: b.lemma, pos: b.pos, proper: best.item.spos === 'ProperNoun', known: true, alts: alts.slice(0, 5), analysis: best, model, morph };
     }
 
-    return { analyze, analyzeRaw, disambiguate, normalize, trLower, unknown, tokens, candidates, lexicalized, baseOf, lemmaAt, items, states, morphemes, hasModel: !!model, _model: model };
+    return { analyze, analyzeRaw, disambiguate, normalize, trLower, unknown, tokens, candidates, lexicalized, baseOf, parts, lemmaAt, items, states, morphemes, hasModel: !!model, _model: model };
   }
 
   const api = { create, normalize, trLower };

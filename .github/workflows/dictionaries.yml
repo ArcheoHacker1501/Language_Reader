@@ -1,0 +1,87 @@
+# Builds the dictionaries that work without a connection and publishes them as the files of one
+# release (tag: dictionaries). The apps download them from there (Settings → Translation →
+# "Dictionaries on this device").
+#
+# Run it by hand: Actions → "Dictionaries" → Run workflow.
+#   Edition    which Wiktionary the explanations come from: en (explanations in English, words of every
+#              language) or one of it, de, fr, es, pt, tr, ru, nl, pl, el, cs, id … (explanations in that
+#              language). Several can be given, separated by commas: en,it
+#   Languages  the languages to make dictionaries for (tr,it,de …). Empty: every language of the app.
+# Dictionaries that are not rebuilt stay as they are.
+#
+# The entries come from Wiktionary as extracted by Wiktextract and published on kaikki.org; the English
+# edition is a download of about 3 GB and takes a while. See tools/build-dicts.js.
+# Wiktionary text is under CC BY-SA 4.0 and GFDL.
+name: Dictionaries
+
+on:
+  workflow_dispatch:
+    inputs:
+      edition:
+        description: 'Wiktionary edition(s): en, or it, de, fr, es, pt, tr … (comma separated)'
+        required: false
+        default: 'en'
+      langs:
+        description: 'Languages to build, comma separated (for example tr,it,de). Empty: every language of the app.'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dictionaries
+  cancel-in-progress: false
+
+jobs:
+  dictionaries:
+    name: Build and publish the dictionaries
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: dictionaries
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: The catalog published so far
+        run: |
+          mkdir -p previous
+          gh release download "$TAG" --pattern dict-catalog.json --dir previous || echo "No catalog published yet."
+      - name: Build the dictionaries
+        env:
+          EDITION: ${{ inputs.edition }}
+          LANGS: ${{ inputs.langs }}
+        run: |
+          mkdir -p dicts
+          if [ -f previous/dict-catalog.json ]; then cp previous/dict-catalog.json dicts/dict-catalog.json; fi
+          failed=""
+          IFS=',' read -ra editions <<< "${EDITION:-en}"
+          for ed in "${editions[@]}"; do
+            ed="$(echo "$ed" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
+            [ -n "$ed" ] || continue
+            if ! [[ "$ed" =~ ^[a-z]{2,6}$ ]]; then echo "Not an edition: $ed"; exit 1; fi
+            args=(--edition "$ed" --out dicts)
+            if [ -f dicts/dict-catalog.json ]; then cp dicts/dict-catalog.json previous/merge.json; args+=(--merge previous/merge.json); fi
+            if [ -n "$LANGS" ]; then args+=(--langs "$LANGS"); fi
+            # one edition that fails must not keep the others from being published
+            if ! node --max-old-space-size=6144 tools/build-dicts.js "${args[@]}"; then
+              failed="$failed $ed"
+              echo "::warning::The edition '$ed' gave no dictionary."
+            fi
+          done
+          if ! ls dicts/*.lrdict >/dev/null 2>&1; then echo "No dictionary was built."; exit 1; fi
+          if [ -n "$failed" ]; then echo "::warning::Editions without a dictionary:$failed"; fi
+          du -sh dicts
+          ls -la dicts
+      - name: Publish
+        run: |
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "Dictionaries that work without a connection" --notes-file tools/dicts-release-notes.md --latest=false
+          fi
+          # the dictionaries first, the list last: it never names a file that is not there yet
+          gh release upload "$TAG" dicts/*.lrdict --clobber
+          gh release upload "$TAG" dicts/dict-catalog.json --clobber

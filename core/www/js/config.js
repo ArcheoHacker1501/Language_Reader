@@ -15,6 +15,17 @@
     packs: {
       base: 'https://github.com/ArcheoHacker1501/Language_Reader/releases/download/language-packs/',
       page: 'https://github.com/ArcheoHacker1501/Language_Reader/releases/tag/language-packs'
+    },
+    // Dictionaries that work without a connection: `base` holds dict-catalog.json and the .lrdict files
+    // (made by tools/build-dicts.js and the "Dictionaries" workflow).
+    dicts: {
+      base: 'https://github.com/ArcheoHacker1501/Language_Reader/releases/download/dictionaries/',
+      page: 'https://github.com/ArcheoHacker1501/Language_Reader/releases/tag/dictionaries'
+    },
+    // Where new versions of the app are published (the app looks there for an update).
+    updates: {
+      api: 'https://api.github.com/repos/ArcheoHacker1501/Language_Reader/releases/latest',
+      page: 'https://github.com/ArcheoHacker1501/Language_Reader/releases/latest'
     }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -51,7 +51,7 @@
   /* ---------- XHTML → blocks ---------- */
   function extractBlocks(doc, ctx) {
     const blocks = [];
-    const ids = {};       // element id → index of the next block
+    const ids = Object.create(null);       // element id → index of the next block (no inherited names: an id may be "constructor")
     let buf = '', marks = [], pendingSpace = false;
 
     const flush = (type, extra) => {
@@ -173,7 +173,7 @@
     try {
       files = fflate.unzipSync(new Uint8Array(data), { filter: (f) => !/\.(ttf|otf|woff2?|css|js|mp3|mp4|m4a|ogg|smil)$/i.test(f.name) });
     } catch (e) { throw fail('epub-invalid', e); }
-    const lower = {};
+    const lower = Object.create(null);
     Object.keys(files).forEach((k) => { lower[k.toLowerCase()] = k; });
     const get = (p) => files[p] || files[lower[(p || '').toLowerCase()]] || null;
     const hasFile = (p) => !!get(p);
@@ -194,7 +194,7 @@
     const opf = parseXml(decode(get(opfPath)));
     const base = dirname(opfPath);
     const dc = (name) => { const el = firstKid(opf, name); return el ? el.textContent.replace(/\s+/g, ' ').trim() : ''; };
-    const manifest = {};
+    const manifest = Object.create(null);
     kids(opf, 'item').forEach((it) => {
       const id = it.getAttribute('id');
       if (id) manifest[id] = { href: resolvePath(base, it.getAttribute('href') || ''), type: it.getAttribute('media-type') || '', props: it.getAttribute('properties') || '' };
@@ -225,7 +225,7 @@
 
     const blocks = [], breaks = [], toc = [];
     const images = new Set();
-    const fileStart = {}, fileIds = {};
+    const fileStart = Object.create(null), fileIds = Object.create(null);
     for (let s = 0; s < spine.length; s++) {
       const item = spine[s];
       const bytes = get(item.href);
@@ -237,7 +237,7 @@
       try { res = extractBlocks(parseHtmlish(decode(bytes)), { base: dirname(item.href), hasFile, images }); }
       catch (_) { continue; }
       fileStart[item.href] = blocks.length;
-      const idMap = {};
+      const idMap = Object.create(null);
       Object.keys(res.ids).forEach((k) => { idMap[k] = blocks.length + Math.min(res.ids[k], Math.max(0, res.blocks.length - 1)); });
       fileIds[item.href] = idMap;
       if (res.blocks.length) { breaks.push(blocks.length); for (const b of res.blocks) blocks.push(b); }

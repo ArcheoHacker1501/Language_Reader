@@ -2,6 +2,75 @@
 
 Where Language Reader stands and what is planned next.
 
+## Version 4.0.0: what it brought
+
+### Reading
+
+- **Saved words are marked in the text**, in whatever form they stand: a dotted line under *çölde*,
+  *çöllerin*, *çölün* once *çöl* is saved. The page is not changed (CSS Custom Highlight API); the
+  marks can be switched off in the reading settings.
+- **How a Turkish word is built.** The card shows the pieces the analyser found:
+  *evlerimizden* = ev + ler (plural) + imiz (our) + den (from).
+- **Ambiguous words.** A written form can belong to more than one dictionary word (Italian *stato*:
+  essere, stare, stato; *letto*: leggere, letto). For the 28 languages with word lists the card now
+  offers the other base forms, as it did for Turkish, and always the word as written. They come from
+  new tables (`core/www/lemma/alt/`, 3 MB for 27 languages) made from UniMorph and the
+  lemmatization lists; see `tools/lemma/README.md`.
+
+### Saved words and flashcards
+
+- **Correcting by hand:** the pen beside a saved word changes its base form and its meanings.
+- **The other way round:** from the meaning to the word, when turning the card and in *Choose*.
+- **Statistics:** words per book, learned words (known four times in a row), days in a row, the
+  answers of the last two weeks. The backup carries the study days.
+- **Anki deck:** a ready `.apkg` with the base form, the meaning, the sentence with the word in
+  bold and its translation; one deck per book. Importing it again updates the notes. Checked by
+  importing it with Anki's own library.
+
+### Dictionaries without a connection
+
+The Wiktionary entries of a language (part of speech and meanings) can be kept on the device
+(`.lrdict` files, Settings → Translation → "Dictionaries on this device"). They are asked first, so
+with a dictionary and a language pack nothing is sent out at all. When the dictionary explains in the
+reader's language its meanings are also the dictionary translations of the card.
+The files are made by `tools/build-dicts.js` in the "Dictionaries" workflow from the data of
+Wiktextract / kaikki.org and published in the release `dictionaries`. The converter was written
+against the published layout of that data and tried on sample entries; the first run of the
+workflow is its first run on the full data.
+
+### Updates from inside the app
+
+Once a day (and with a button in the settings) the app looks at the releases of the repository.
+On **Windows** the program downloads the new installer, checks it against the SHA-256 that GitHub
+publishes for the file and starts it; on **Android** the app downloads the APK, checks the same
+checksum, that it is the same app, newer and signed with the same key, and hands it to the system
+installer, which asks for confirmation. On **macOS and iOS** the app can only point to the download
+page, because these builds are not signed by Apple. The web app updates by itself.
+For this to work a release must have the version number in its tag (`Language_Reader_4.1.0`) and
+hold the `.exe` and the `.apk`; the `.apk` must be signed with the same key as before.
+Updating from inside starts with 4.0.0: this version itself is still installed by hand, over the old one.
+Not yet tried on a real Windows PC or Android device.
+
+### Smaller things
+
+- A book without an author no longer shows "null" on its drawn cover (a slip that was there since 1.0).
+- Pressing the speaker twice in a row no longer ends in a false "no voice" message when the built-in
+  voice is used; quotation marks and dashes are kept away from that voice, which cannot name them.
+- A panel that is closing takes no more taps; a flashcard takes one answer even when a key is pressed twice.
+- A book added with two quick taps on "Add" is on the shelf once, not twice; the shelf no longer shows
+  every book twice when it is drawn by two things at the same moment.
+- A book that cannot be stored because the device is full gives a message, and nothing of it stays behind.
+- A word saved on two devices is one card after a backup of one is restored on the other (before, the
+  word was stored twice, and deleting it brought it back at the next start).
+- Opening a book, going back to the shelf and opening another one in quick succession are carried out
+  one after the other: text, notes and bookmarks of two books can no longer mix.
+- The installed web app keeps what it fetched on demand (the offline translator, the base-form tables,
+  the built-in voice) when it updates itself; before, it could not translate without a connection
+  right after an update.
+- An older version of the app installed over a newer one finds the books and words that are there,
+  instead of showing an empty shelf.
+- The word "constructor" can be looked up in a dictionary kept on the device.
+
 ## Version 3.0.0: what it brought
 
 ### Saved words in their base form
@@ -84,13 +153,10 @@ export for Quizlet and Anki can be limited to one book.
 
 ## Next
 
-- **Dictionary entries offline.** The base form is found offline since 3.0; the senses of a
-  dictionary entry still need a connection. A dictionary pack per language built from Wiktionary
-  data would bring them to the device.
-- **Changing a saved word by hand.** Correct the base form or the meaning in the list of saved words.
-- **Cards the other way round.** Meaning first, word second, also for *Choose*.
+- **Sync between devices.** The same saved words, notes and reading position on the tablet and the PC.
+- **Dictionaries in more languages of explanation**, as the other Wiktionary editions on kaikki.org mature.
 - **Translation in the background.** Translate the page being read ahead of the reader, so that
-  even the first tap on a sentence answers at once.
+  a tap answers at once.
 - **macOS and iOS.** Both are built but have not been tried on a device; they need testers.
 
 ## Not planned

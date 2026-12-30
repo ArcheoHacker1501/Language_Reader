@@ -52,6 +52,55 @@
     return out;
   }
 
+  /** Three other words of the same language, for the question asked the other way round. */
+  function decoyWords(v, pool) {
+    const seen = new Set([fold(v.word)]), mine = fold(meaningOf(v));
+    const out = [];
+    for (const o of shuffle(pool.slice())) {
+      if (!o.word || o.lang !== v.lang || seen.has(fold(o.word)) || fold(meaningOf(o)) === mine) continue;
+      seen.add(fold(o.word)); out.push(o.word);
+      if (out.length === 3) break;
+    }
+    return out;
+  }
+
+  /* ---------- the study diary: answers per day, for the statistics ---------- */
+  const dayKey = (ms) => { const d = new Date(ms); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  /** The day `back` days before the day of `ms`, at noon (calendar days: a day with a clock change is not 24 hours long). */
+  const dayBefore = (ms, back) => { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate() - back, 12).getTime(); };
+  let diaryP = null;
+  /** The diary {"2026-12-30": {n: answers, ok: right ones}}; read once, the same object for every caller. */
+  function loadDiary() {
+    if (!diaryP) diaryP = LR.db.get('kv', 'study-days').then((d) => (d && typeof d === 'object' ? d : {}), () => ({}));
+    return diaryP;
+  }
+  async function note(knew, now) {
+    const d = await loadDiary(), k = dayKey(now), e = d[k] || { n: 0, ok: 0 };
+    e.n++; if (knew) e.ok++;
+    d[k] = e;
+    try { await LR.db.put('kv', d, 'study-days'); } catch (e2) { console.warn(e2); }
+  }
+  /** Numbers for the statistics panel. `learned`: asked again after 16 days or more. */
+  async function stats(list, now) {
+    now = now || Date.now();
+    const d = Object.assign({}, await loadDiary());
+    const box = (v) => (v.fc ? v.fc.box || 0 : -1);
+    const count = (l) => ({ total: l.length, fresh: l.filter((v) => !v.fc).length, learned: l.filter((v) => box(v) >= 4).length, learning: l.filter((v) => v.fc && box(v) < 4).length, due: l.filter((v) => isDue(v, now)).length });
+    let streak = 0, best = 0, run = 0;
+    const has = (ms) => !!(d[dayKey(ms)] && d[dayKey(ms)].n);
+    for (let back = has(now) ? 0 : 1; has(dayBefore(now, back)); back++) streak++;
+    const keys = Object.keys(d).filter((k) => d[k].n).sort();
+    let prev = null;
+    keys.forEach((k) => { const ms = new Date(k + 'T12:00:00').getTime(); run = prev !== null && Math.round((ms - prev) / DAY) === 1 ? run + 1 : 1; best = Math.max(best, run); prev = ms; });
+    const days = [];
+    for (let i = 13; i >= 0; i--) { const k = dayKey(dayBefore(now, i)); days.push({ day: k, n: (d[k] && d[k].n) || 0, ok: (d[k] && d[k].ok) || 0 }); }
+    const today = d[dayKey(now)] || { n: 0, ok: 0 };
+    const all = keys.reduce((a, k) => ({ n: a.n + d[k].n, ok: a.ok + d[k].ok }), { n: 0, ok: 0 });
+    const books = new Map();
+    list.forEach((v) => { const id = v.bookId || ''; if (!books.has(id)) books.set(id, []); books.get(id).push(v); });
+    return Object.assign(count(list), { streak, best, today, answers: all, days, books: Array.from(books.entries()).map(([id, l]) => Object.assign({ id, title: (l.find((v) => v.bookTitle) || {}).bookTitle || '' }, count(l))) });
+  }
+
   function sentenceNode(v, blank) {
     const s = v.sentence || '';
     const p = h('p', { class: 'fc-sent', lang: v.lang, dir: 'auto' });
@@ -59,7 +108,7 @@
     // the sentence holds the word as it stood in the book (form), the card is filed under its base form (word)
     const w = v.form || v.word;
     const i = LR.vocab.findIn(s, w);
-    if (i < 0) { p.textContent = s; return p; }
+    if (i < 0) { if (!blank) p.textContent = s; return p; }   // the word cannot be found in the sentence: when it is asked for, the sentence stays away
     p.append(s.slice(0, i), blank ? h('span', { class: 'fc-gap', 'aria-label': '…' }, '\u2007'.repeat(Math.max(4, Math.min(12, w.length)))) : h('b', null, s.slice(i, i + w.length)), s.slice(i + w.length));
     return p;
   }
@@ -73,11 +122,12 @@
     const all = await LR.vocab.all();
     const mine = (opts.words || ofBook(all, opts.bookId)).filter((v) => v.word);
     let mode = LR.settings.get('studyMode') || 'flip';
+    let rev = LR.settings.get('studyDir') === 'rev';   // asked the other way round: from the meaning to the word
     let queue = [], total = 0, pos = 0, okN = 0, againN = 0, missed = [], counted = true, cur = null, flipped = false, answered = null, typed = '';
     const body = h('div', { class: 'study' });
     const ov = LR.ui.sheet({ title: opts.title ? t('study.titleOf', { title: opts.title }) : t('study.title'), cls: 'study-panel', content: body, focus: false, onClose: () => { document.removeEventListener('keydown', onKey, true); LR.tts.stop(); } });
 
-    const usable = (v) => mode === 'flip' || !!meaningOf(v);
+    const usable = (v) => (mode === 'flip' && !rev) || !!meaningOf(v);
     function begin(list, isCounted) {
       counted = isCounted;
       queue = list.filter(usable).slice(0, SESSION);
@@ -96,14 +146,19 @@
       pos++;
       draw();
     }
+    let answering = false;
     async function answer(knew) {
-      if (!cur) return;
+      // one answer per card: a second key press while the first is being stored is not a second answer
+      if (!cur || answering) return;
+      answering = true;
       const v = cur;
       delete v._opts;
       grade(v, knew, counted, Date.now());
+      note(knew, Date.now());
       try { await LR.vocab.update(v); } catch (e) { console.warn(e); }
       if (knew) okN++;
       else { againN++; if (!missed.includes(v)) missed.push(v); }
+      answering = false;
       next();
     }
 
@@ -113,6 +168,7 @@
       const pool = new Set(all.filter((v) => meaningOf(v)).map((v) => v.lang + '|' + fold(meaningOf(v)))).size;
       const modes = [{ value: 'flip', label: t('study.modeFlip') }, { value: 'choose', label: t('study.modeChoose'), off: pool < 4 || !can }, { value: 'write', label: t('study.modeWrite'), off: !can }];
       if (modes.find((m) => m.value === mode && m.off)) mode = 'flip';
+      if (!can) rev = false;
       const bar = h('div', { class: 'seg study-modes', role: 'radiogroup', 'aria-label': t('study.mode') });
       modes.forEach((m) => bar.appendChild(h('button', { type: 'button', role: 'radio', 'aria-checked': String(m.value === mode), class: m.value === mode ? 'on' : '', disabled: m.off ? true : null, title: m.off ? t('study.needFour') : '', onclick: () => {
         if (mode === m.value) return;
@@ -121,7 +177,16 @@
         if (cur) { if (usable(cur)) { flipped = false; answered = null; typed = ''; draw(); } else { queue = queue.filter(usable); total = pos - 1 + queue.length; pos--; next(); } }
         else start();
       } }, m.label)));
-      return bar;
+      // which side is asked: writing always goes from the meaning to the word
+      const dir = h('div', { class: 'seg study-dir', role: 'radiogroup', 'aria-label': t('study.dir') });
+      [{ value: false, label: t('study.dirFwd') }, { value: true, label: t('study.dirRev') }].forEach((o) => dir.appendChild(h('button', { type: 'button', role: 'radio', 'aria-checked': String(o.value === (mode === 'write' ? true : rev)),
+        class: o.value === (mode === 'write' ? true : rev) ? 'on' : '', disabled: mode === 'write' || !can ? true : null, onclick: () => {
+          if (rev === o.value) return;
+          rev = o.value; LR.settings.set('studyDir', rev ? 'rev' : 'fwd');
+          if (cur) { delete cur._opts; if (usable(cur)) { flipped = false; answered = null; draw(); } else { queue = queue.filter(usable); total = pos - 1 + queue.length; pos--; next(); } }
+          else start();
+        } }, o.label)));
+      return h('div', { class: 'study-bars' }, bar, dir);
     }
 
     function idle() {
@@ -174,9 +239,12 @@
       const actions = h('div', { class: 'fc-actions' });
 
       if (mode === 'flip') {
-        card.append(h('div', { class: 'fc-word', lang: v.lang, dir: 'auto' }, v.word, speakBtn(v.word, v.lang)), sentenceNode(v, false));
+        if (rev) { card.append(h('div', { class: 'fc-meaning ask', lang: v.tgt || '', dir: 'auto' }, h('mark', null, meaningOf(v)))); if (!flipped) card.append(sentenceNode(v, true)); }
+        else card.append(h('div', { class: 'fc-word', lang: v.lang, dir: 'auto' }, v.word, speakBtn(v.word, v.lang)), sentenceNode(v, false));
         if (flipped) {
-          card.appendChild(backSide(v));
+          if (rev) card.append(h('div', { class: 'fc-back' }, h('div', { class: 'fc-word', lang: v.lang, dir: 'auto' }, v.word, speakBtn(v.word, v.lang)), sentenceNode(v, false), inBook(v),
+            v.sentenceT ? h('p', { class: 'fc-trans', lang: v.tgt || '', dir: 'auto' }, v.sentenceT) : null));
+          else card.appendChild(backSide(v));
           actions.append(
             h('button', { class: 'sbtn fc-no', type: 'button', onclick: () => answer(false) }, t('study.notYet')),
             h('button', { class: 'pbtn fc-yes', type: 'button', onclick: () => answer(true) }, t('study.knew')));
@@ -186,18 +254,20 @@
           actions.appendChild(h('button', { class: 'pbtn fc-show', type: 'button', onclick: () => { flipped = true; draw(); } }, t('study.showAnswer')));
         }
       } else if (mode === 'choose') {
-        card.append(h('div', { class: 'fc-word', lang: v.lang, dir: 'auto' }, v.word, speakBtn(v.word, v.lang)), sentenceNode(v, false));
-        if (!v._opts) v._opts = shuffle([meaningOf(v)].concat(decoys(v, all)));
+        const goal = rev ? v.word : meaningOf(v);
+        if (rev) card.append(h('div', { class: 'fc-meaning ask', lang: v.tgt || '', dir: 'auto' }, h('mark', null, meaningOf(v))), sentenceNode(v, answered === null));
+        else card.append(h('div', { class: 'fc-word', lang: v.lang, dir: 'auto' }, v.word, speakBtn(v.word, v.lang)), sentenceNode(v, false));
+        if (!v._opts) v._opts = shuffle([goal].concat(rev ? decoyWords(v, all) : decoys(v, all)));
         const list = h('div', { class: 'fc-options', role: 'group' });
         v._opts.forEach((m, i) => {
-          const right = same(m, meaningOf(v));
-          const b = h('button', { class: 'fc-opt' + (answered !== null ? (right ? ' right' : (answered === i ? ' wrong' : '')) : ''), type: 'button', lang: v.tgt || '', disabled: answered !== null ? true : null,
+          const right = same(m, goal);
+          const b = h('button', { class: 'fc-opt' + (answered !== null ? (right ? ' right' : (answered === i ? ' wrong' : '')) : ''), type: 'button', lang: rev ? v.lang : (v.tgt || ''), disabled: answered !== null ? true : null,
             onclick: () => { answered = i; draw(); } }, h('span', { class: 'fc-key', 'aria-hidden': 'true' }, String(i + 1)), h('span', null, m));
           list.appendChild(b);
         });
         card.appendChild(list);
         if (answered !== null) {
-          const knew = same(v._opts[answered], meaningOf(v));
+          const knew = same(v._opts[answered], goal);
           const more = inBook(v); if (more) card.appendChild(more);
           if (v.sentenceT) card.appendChild(h('p', { class: 'fc-trans', lang: v.tgt || '', dir: 'auto' }, v.sentenceT));
           actions.appendChild(h('button', { class: 'pbtn fc-next', type: 'button', onclick: () => { delete v._opts; answer(knew); } }, t('study.next')));
@@ -255,7 +325,10 @@
         else if (flipped && (e.key === 'ArrowLeft' || e.key === '1')) { e.preventDefault(); answer(false); }
       } else if (mode === 'choose' && !inField) {
         if (answered === null && /^[1-4]$/.test(e.key) && cur._opts && cur._opts[Number(e.key) - 1] !== undefined) { e.preventDefault(); answered = Number(e.key) - 1; draw(); }
-        else if (answered !== null && (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowRight')) { e.preventDefault(); const v = cur, knew = same(v._opts[answered], meaningOf(v)); delete v._opts; answer(knew); }
+        else if (answered !== null && !answering && cur._opts && (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowRight')) { e.preventDefault(); const v = cur, knew = same(v._opts[answered], rev ? v.word : meaningOf(v)); answer(knew); }
+      } else if (mode === 'write' && !inField && answered !== null && (e.key === 'Enter' || e.key === 'ArrowRight')) {
+        // the answer was checked and the keyboard is not in the field any more: Enter still goes on
+        e.preventDefault(); answer(answered !== 'wrong');
       }
     }
     document.addEventListener('keydown', onKey, true);
@@ -273,5 +346,5 @@
     } catch (e) { console.warn(e); }
   }
 
-  LR.study = { open, counts, isDue, grade, goToWord, _decoys: decoys, _fold: fold, PAUSE };
+  LR.study = { open, counts, isDue, grade, goToWord, stats, _note: note, _forget: () => { diaryP = null; }, _decoys: decoys, _fold: fold, PAUSE };
 })(typeof window !== 'undefined' ? window : globalThis);

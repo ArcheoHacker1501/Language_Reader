@@ -126,6 +126,57 @@
     if (!loads.has(code)) loads.set(code, bytes(code + '.bin').catch((e) => { console.warn('lemma table', e); loads.delete(code); return null; }));
     return loads.get(code);
   }
+  /* other base forms of ambiguous words (4.0): lemma/alt/<code>.bin, see tools/lemma/build-alts.py */
+  const altLoads = new Map();
+  function altTable(code) {
+    if (!altLoads.has(code)) altLoads.set(code, bytes('alt/' + code + '.bin').catch(() => null));   // a language without such a table: nothing to offer
+    return altLoads.get(code);
+  }
+  /** The base forms listed for a written form (lower case), in the order of the table. */
+  function altGet(fsa, wordLower) {
+    const form = enc.encode(wordLower), out = [];
+    if (!form.length || form.length > 240) return out;
+    const key = new Uint8Array(form.length + 2);
+    key.set(form, 0); key[form.length] = 1;
+    for (let i = 0; i < 4; i++) {
+      let cap = false, rule;
+      key[form.length + 1] = 48 + i; rule = find(fsa, key);
+      if (!rule || !rule.length) { key[form.length + 1] = 65 + i; rule = find(fsa, key); cap = true; }
+      if (!rule || !rule.length) break;
+      const keep = form.length - rule[0];
+      if (keep < 0) continue;
+      const outB = new Uint8Array(keep + rule.length - 1);
+      outB.set(form.subarray(0, keep), 0);
+      for (let k = 1; k < rule.length; k++) outB[keep + k - 1] = rule[k];
+      let w; try { w = dec.decode(outB); } catch (_) { continue; }
+      if (cap) { const c = Array.from(w)[0] || ''; w = c.toUpperCase() + w.slice(c.length); }
+      out.push(w);
+    }
+    return out;
+  }
+  /**
+   * The word as written, as one more choice after the other base forms (a table can be wrong, and "letto" may be the bed).
+   * Returns '' when there is nothing to add: the word is the base form already, or it holds an apostrophe.
+   * A capital that may only be the start of a sentence is written small; German keeps its capitals, and so does
+   * a word whose base form has one (Türkler: Türk).
+   */
+  function writtenForm(word, lang, lemma) {
+    let w = canon(word, lang).replace(/[’ʼ]/g, "'");
+    if (lang === 'tr') { const q = w.indexOf("'"); if (q > 0) w = w.slice(0, q); }      // İstanbul'a: the name before the apostrophe
+    else if (w.indexOf("'") >= 0) return '';
+    if (!w || w === lemma) return '';
+    if (isUpperFirst(w) && lang !== 'de' && !(lemma && isUpperFirst(lemma))) w = lowerOf(w, lang);
+    return w === lemma ? '' : w;
+  }
+  /** The other base forms without the chosen one and without doubles, the word as written last. */
+  function withWritten(alts, written, lemma) {
+    const out = [];
+    const push = (a) => { if (a && a !== lemma && out.indexOf(a) < 0) out.push(a); };
+    alts.forEach(push);
+    push(written);
+    return out;
+  }
+
   let trLoad = null;
   function turkish() {
     if (!trLoad) {
@@ -143,21 +194,23 @@
 
   const has = (lang) => lang === 'tr' || !!TABLE[lang];
   /** Start loading what a language needs (a book in that language was opened). */
-  function warm(lang) { if (lang === 'tr') turkish(); else if (TABLE[lang]) table(TABLE[lang]); }
+  function warm(lang) { if (lang === 'tr') turkish(); else if (TABLE[lang]) { table(TABLE[lang]); altTable(TABLE[lang]); } }
 
   const POS = { Noun: 'noun', Verb: 'verb', Adjective: 'adjective', Adverb: 'adverb', Pronoun: 'pronoun', Numeral: 'numeral', Conjunction: 'conjunction',
     PostPositive: 'postposition', Interjection: 'interjection', Determiner: 'determiner', Question: 'particle', Duplicator: 'interjection' };
 
   /**
    * q: {word, sentence?, wStart?, wEnd?, src}
-   * Resolves to {lemma, pos, known, alts, src}: `known` tells whether the device recognised the word;
-   * when it did not, lemma is the word as written. `alts` are other base forms the word could have.
+   * Resolves to {lemma, pos, known, alts, written, src}: `known` tells whether the device recognised the word;
+   * when it did not, lemma is the word as written. `alts` are other base forms the word could have; the last
+   * of them is the word as written (`written`, '' when it is not offered), which is a choice for the reader,
+   * not a reading the device proposes.
    */
   async function of(q) {
     const word = String(q.word || '').trim(), lang = q.src;
-    const none = { lemma: word, pos: '', known: false, alts: [], src: '' };
+    const none = { lemma: word, pos: '', known: false, alts: [], written: '', src: '' };
     if (!word || /\s/.test(word)) return none;
-    if (FIXED.has(lang)) return { lemma: word, pos: '', known: true, alts: [], src: 'fixed' };
+    if (FIXED.has(lang)) return { lemma: word, pos: '', known: true, alts: [], written: '', src: 'fixed' };
     if (lang === 'tr') {
       const m = await turkish();
       if (!m) return none;
@@ -165,17 +218,39 @@
       if (typeof s !== 'string' || !(a >= 0) || !(z > a) || s.slice(a, z) !== word) { s = word; a = 0; z = word.length; }
       let r;
       try { r = m.lemmaAt(s, a, z); } catch (e) { console.warn('turkish analyzer', e); return none; }
-      return { lemma: r.lemma, pos: POS[r.pos] || '', known: !!r.known, alts: r.alts || [], src: 'tr' };
+      if (!r.known) return { lemma: r.lemma, pos: POS[r.pos] || '', known: false, alts: [], written: '', src: 'tr', morph: null };
+      const others = (r.alts || []).slice(0, 5), w = writtenForm(word, lang, r.lemma), listed = others.indexOf(w) >= 0;
+      return { lemma: r.lemma, pos: POS[r.pos] || '', known: true, alts: withWritten(others, w, r.lemma), written: listed ? '' : w, src: 'tr', morph: r.morph || null };
     }
     const code = TABLE[lang];
     if (!code) return none;
     const fsa = await table(code);
     if (!fsa) return none;
-    const lemma = tableLookup(fsa, word, lang);
-    if (lemma === null) return none;
-    return { lemma, pos: '', known: true, alts: [], src: 'table' };
+    let lemma = tableLookup(fsa, word, lang);
+    // other base forms the word can have ("stato": essere, stare, stato), then the word as written
+    let alts = [];
+    const alt = await altTable(code);
+    if (alt) {
+      const w = canon(word, lang).replace(/[’ʼ]/g, "'");
+      alts = altGet(alt, lowerOf(w, lang));
+      const q = w.indexOf("'");
+      if (!alts.length && q > 0 && q < w.length - 1) { const tail = w.slice(w.lastIndexOf("'") + 1), head = w.slice(0, q); alts = altGet(alt, lowerOf(/^(it|fr|ca|es|pt|ro)$/.test(lang) && tail.length > 1 ? tail : head, lang)); }
+    }
+    // the same letters with the other first letter: "Essen" (meal) and "essen" (to eat), "Porta" at the start of a sentence
+    const cw = canon(word, lang);
+    if (cw.indexOf("'") < 0 && cw.indexOf('’') < 0) {
+      const other = isUpperFirst(cw) ? tableGet(fsa, lowerOf(cw, lang)) : (lang === 'de' ? tableGet(fsa, capital(cw, lang)) : null);
+      if (other !== null && other !== lemma && lemma !== null) alts.unshift(other);
+    }
+    if (lemma === null) {
+      if (!alts.length) return none;
+      lemma = alts[0];                                  // the main table does not know the word, the other lists do
+    }
+    // the word as written: where the lists have it as a dictionary word it stands among the others, otherwise it is added last
+    const w = writtenForm(word, lang, lemma), listed = alts.indexOf(w) >= 0;
+    return { lemma, pos: '', known: true, alts: withWritten(alts.slice(0, listed ? 5 : 4), w, lemma), written: listed ? '' : w, src: 'table' };
   }
 
-  LR.lemma = { of, has, warm, _find: find, _tableGet: tableGet, _tableLookup: tableLookup, _canon: canon };
+  LR.lemma = { of, has, warm, _altGet: altGet, _find: find, _tableGet: tableGet, _tableLookup: tableLookup, _canon: canon };
   if (typeof module !== 'undefined' && module.exports) module.exports = LR.lemma;
 })(typeof window !== 'undefined' ? window : globalThis);

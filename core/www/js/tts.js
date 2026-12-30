@@ -84,12 +84,23 @@
     } catch (_) { return true; }
   }
 
+  /** Runs a call into eSpeak without its remarks on the console (it reports a missing English dictionary for every other voice). */
+  function quiet(fn) {
+    const warn = console.warn;
+    console.warn = function () { /* not ours to fix, and of no use to anyone */ };
+    try { return fn(); } finally { console.warn = warn; }
+  }
+
   async function espeak(text, lang, rate, my) {
     const voice = ESPEAK[lang];
     if (!voice) return false;
     if (!espeakCore) {
       espeakCore = (async () => {
-        await LR.util.loadScript('vendor/mespeak/mespeak.js');
+        // eSpeak keeps the console function it finds when it is loaded and writes its own remarks there for good
+        // (for a sign it would name in English it reports the missing English dictionary): it gets one that drops them
+        const real = console.warn;
+        console.warn = function () { if (typeof arguments[0] === 'string' && /^Can't read dictionary file/.test(arguments[0])) return; return real.apply(console, arguments); };
+        try { await LR.util.loadScript('vendor/mespeak/mespeak.js'); } finally { console.warn = real; }
         if (!root.meSpeak) throw new Error('eSpeak engine missing');
         const cfg = await (await fetch('vendor/mespeak/mespeak_config.json')).json();
         root.meSpeak.loadConfig(cfg);
@@ -98,24 +109,24 @@
     await espeakCore;
     if (!espeakLoaded[voice]) {
       const v = await (await fetch('vendor/mespeak/voices/' + voice + '.json')).json();
-      root.meSpeak.loadVoice(v);
+      quiet(() => root.meSpeak.loadVoice(v));
       espeakLoaded[voice] = v.voice_id || voice;
     }
     if (my !== ticket) return true; // another request has taken over
     // eSpeak reads a long text slowly; cut it at a sentence end rather than freeze the page
     if (text.length > 600) { const cut = text.slice(0, 600); text = cut.slice(0, Math.max(cut.lastIndexOf('. '), cut.lastIndexOf(', '), 300)); }
-    let wav = null;
-    const warn = console.warn;
-    console.warn = function () { /* eSpeak reports a missing English dictionary for every other voice */ };
-    try { wav = root.meSpeak.speak(text, { voice: espeakLoaded[voice], rawdata: 'array', speed: Math.round(150 * (rate || 1)), wordgap: 1 }); }
-    finally { console.warn = warn; }
+    // signs eSpeak would try to name (in English, which it does not have here): quotation marks go, dashes become a pause
+    text = text.replace(/[“”„‟«»‹›‘‚]/g, ' ').replace(/\s*[—–―]\s*/g, ', ').replace(/…/g, '...').replace(/\s+/g, ' ').trim();
+    if (!text) return true;
+    const wav = quiet(() => root.meSpeak.speak(text, { voice: espeakLoaded[voice], rawdata: 'array', speed: Math.round(150 * (rate || 1)), wordgap: 1 }));
     if (!wav || !wav.length) return false;
     if (my !== ticket) return true;
     if (!player) player = new Audio();
     if (clipUrl) URL.revokeObjectURL(clipUrl);
     clipUrl = URL.createObjectURL(new Blob([new Uint8Array(wav)], { type: 'audio/wav' }));
     player.src = clipUrl;
-    await player.play();
+    // a second press of the speaker (or closing the panel) stops this clip before it starts: that is no failure
+    try { await player.play(); } catch (e) { if (my !== ticket) return true; throw e; }
     return true;
   }
   function stopAudio() { if (player) { try { player.pause(); } catch (_) { /* ignore */ } } }
@@ -145,6 +156,9 @@
     }
     if (synth) {
       const v = await pickVoice(lang);
+      // the speaker was pressed again (or the panel closed) while the voices were being listed: this request is over,
+      // and must not be spoken after the one that replaced it
+      if (my !== ticket) return 'voice';
       if (v) {
         await new Promise((resolve, reject) => {
           const u = new SpeechSynthesisUtterance(text);
@@ -153,7 +167,7 @@
           u.onstart = () => { started = true; resolve(); };
           u.onend = () => resolve();
           u.onerror = (ev) => { if (started || ev.error === 'interrupted' || ev.error === 'canceled') resolve(); else reject(fail('tts-error')); };
-          setTimeout(() => { try { synth.speak(u); } catch (e) { reject(fail('tts-error')); } }, 30);
+          setTimeout(() => { if (my !== ticket) { resolve(); return; } try { synth.speak(u); } catch (e) { reject(fail('tts-error')); } }, 30);
           setTimeout(resolve, 2500); // some engines never fire onstart
         });
         return 'voice';

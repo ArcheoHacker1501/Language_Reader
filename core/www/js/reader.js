@@ -24,8 +24,10 @@
   }
   async function getBlocks(i) {
     if (blocksCache.has(i)) return blocksCache.get(i);
-    const row = await LR.db.get('sections', [book.id, i]);
+    const mine = book;
+    const row = await LR.db.get('sections', [mine.id, i]);
     const blocks = row ? row.blocks : [];
+    if (book !== mine) return blocks;      // the book was closed meanwhile: its text must not be kept for the one opened next
     const pre = new Array(blocks.length + 1); pre[0] = 0;
     for (let k = 0; k < blocks.length; k++) pre[k + 1] = pre[k] + (blocks[k].x.length || (blocks[k].t === 'img' ? 300 : 0));
     blocksCache.set(i, blocks); prefix.set(i, pre);
@@ -86,7 +88,7 @@
   }
   function refreshBlock(b) {
     const el = blockEl(b), blk = getBlock(b);
-    if (el && blk && blk.t !== 'img') el.innerHTML = segHtml(blk.x, blk.m, hl.get(b));
+    if (el && blk && blk.t !== 'img') { el.innerHTML = segHtml(blk.x, blk.m, hl.get(b)); if (LR.marks) LR.marks.blockChanged(b); }
   }
 
   /* ---------- sections ---------- */
@@ -118,6 +120,7 @@
       if (above) { const d = el.getBoundingClientRect().height - r0.height; if (Math.abs(d) > 0.5) els.viewport.scrollTop += d; }
       if (mode === 'scroll' && secs[i].chars > 2000) { const hh = el.getBoundingClientRect().height; if (hh > 0) pxPerChar = U.clamp(0.9 * hh / estHeightRaw(secs[i]), 0.4, 2.5); }
       LR.ink.renderSection(i, el);
+      if (LR.marks) LR.marks.section(i);
       return el;
     })();
     renderP.set(i, p);
@@ -126,9 +129,12 @@
   function estHeightRaw(s) { const save = pxPerChar; pxPerChar = 0.9; const v = estHeight(s); pxPerChar = save; return v; }
 
   async function resolveImages(el) {
+    const mine = book;
     for (const img of U.$$('img[data-src]', el)) {
+      if (book !== mine) return;      // the book was closed while its pictures were being fetched
       try {
-        const row = await LR.db.get('assets', [book.id, img.dataset.src]);
+        const row = await LR.db.get('assets', [mine.id, img.dataset.src]);
+        if (book !== mine) return;
         if (row && row.blob) { const u = URL.createObjectURL(row.blob); urls.push(u); img.src = u; }
         else img.closest('figure').classList.add('missing');
       } catch (_) { /* leave empty */ }
@@ -288,9 +294,11 @@
     const target = cur + dir;
     if (target < 0 || target >= secs.length) { bump(dir); return; }
     busy = true;
+    const mine = book;
     try {
       els.clip.classList.add('turning');
       await showSection(target);
+      if (book !== mine) return;      // the book was closed while the chapter was being fetched
       layoutPages();
       showPage(dir > 0 ? 0 : pages.length - 1);
       ensureSection(cur + 1);
@@ -328,11 +336,15 @@
   async function goTo(p, opts) {
     if (!book) return;
     busy = true;
+    // `mine`: a place belongs to the book it was asked for. When that book is closed (or another one opened) while
+    // its text is being fetched, the place is dropped: it must not become the place of the other book.
+    const mine = book;
     try {
       p = { b: U.clamp(p.b | 0, 0, book.nBlocks - 1), o: Math.max(0, p.o | 0) };
       const s = secOf(p.b);
       if (mode === 'paged') {
         await showSection(s);
+        if (book !== mine) return;
         layoutPages();
         pos = p;
         showPage(pageOf(p), true);
@@ -340,8 +352,9 @@
         cur = s;
         await ensureSection(s);
         await U.raf();
+        if (book !== mine) return;
         scrollToPos(p);
-        if (s > 0) ensureSection(s - 1).then(() => U.raf()).then(() => { if (book && !(opts && opts.loose)) scrollToPos(p); });
+        if (s > 0) ensureSection(s - 1).then(() => U.raf()).then(() => { if (book === mine && !(opts && opts.loose)) scrollToPos(p); });
         ensureSection(s + 1);
         pos = p;
       }
@@ -366,8 +379,9 @@
 
   async function relayout() {
     if (!book) return;
-    const p = { b: pos.b, o: pos.o };
+    const p = { b: pos.b, o: pos.o }, mine = book;
     await U.raf();
+    if (book !== mine) return;
     if (mode === 'paged') { layoutPages(); showPage(pageOf(p), true); }
     else { secEls.forEach((el, i) => { if (!el.classList.contains('ready')) el.style.minHeight = estHeight(secs[i]) + 'px'; }); scrollToPos(p); }
     pos = p;
@@ -428,7 +442,9 @@
     const target = U.clamp(f, 0, 1) * book.chars;
     let s = 0;
     while (s + 1 < secs.length && secs[s + 1].c0 <= target) s++;
+    const mine = book;
     await getBlocks(s);
+    if (book !== mine) return;
     const pre = prefix.get(s), within = target - secs[s].c0;
     let k = 0;
     while (k + 1 < pre.length - 1 && pre[k + 1] <= within) k++;
@@ -453,14 +469,16 @@
     if (cmp(a, z) > 0) { const x = a; a = z; z = x; }
     a = { b: a.b, o: a.o }; z = { b: z.b, o: z.o };
     snapToWords(a, z);
-    const gid = U.uid(), ts = Date.now(), made = [];
+    const gid = U.uid(), ts = Date.now(), made = [], mine = book;
     for (let b = a.b; b <= z.b; b++) {
+      if (book !== mine) break;       // the book was closed while a long highlight was being stored
       const blk = getBlock(b);
       if (!blk || blk.t === 'img') continue;
       const s = b === a.b ? a.o : 0, e = b === z.b ? Math.min(z.o, blk.x.length) : blk.x.length;
       if (e <= s) continue;
       for (const old of (hl.get(b) || []).filter((x) => x.s >= s && x.e <= e)) { unindexHl(old); await LR.db.del('ann', old.id); }
-      const rec = { id: U.uid(), type: 'hl', bookId: book.id, gid, b, s, e, color: color || 'yellow', note: '', text: blk.x.slice(s, e).slice(0, 400), ts };
+      if (book !== mine) break;
+      const rec = { id: U.uid(), type: 'hl', bookId: mine.id, gid, b, s, e, color: color || 'yellow', note: '', text: blk.x.slice(s, e).slice(0, 400), ts };
       indexHl(rec); made.push(rec);
       await LR.db.put('ann', rec);
       refreshBlock(b);
@@ -522,7 +540,7 @@
       openCardFor(i.a.b, { start: s, end: e, word: blk.x.slice(s, e) }, true);
       root.getSelection().removeAllRanges(); bar.hidden = true;
     }) }));
-    bar.appendChild(h('button', { class: 'tbtn', type: 'button', html: LR.icon('speaker', 18) + '<span>' + U.esc(t('sel.listen')) + '</span>', onclick: act((i) => { LR.tts.speak(i.text.slice(0, 600), book.lang).catch((e) => LR.card.speechError(e, book.lang)); }) }));
+    bar.appendChild(h('button', { class: 'tbtn', type: 'button', html: LR.icon('speaker', 18) + '<span>' + U.esc(t('sel.listen')) + '</span>', onclick: act((i) => { const lang = book.lang; LR.tts.speak(i.text.slice(0, 600), lang).catch((e) => LR.card.speechError(e, lang)); }) }));
     bar.appendChild(h('button', { class: 'tbtn', type: 'button', html: LR.icon('copy', 18) + '<span>' + U.esc(t('sel.copy')) + '</span>', onclick: act((i) => {
       const done = () => U.toast(t('sel.copied'));
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(i.text).then(done, () => { document.execCommand('copy'); done(); });
@@ -592,7 +610,7 @@
         if (on) setTimeout(() => on.scrollIntoView({ block: 'center' }), 0);
       } else if (which === 'words') {
         LR.vocab.all().then((all) => {
-          if (tab !== 'words') return;
+          if (tab !== 'words' || !book) return;
           const mine = all.filter((v) => v.bookId === book.id).sort((a, b) => (a.b - b.b) || ((a.o || 0) - (b.o || 0)));
           body.innerHTML = '';
           if (!mine.length) { body.appendChild(h('p', { class: 'muted pad' }, t('study.empty'))); return; }
@@ -704,6 +722,7 @@
     if (io) io.disconnect();
     urls.forEach((u) => URL.revokeObjectURL(u)); urls = [];
     blocksCache.clear(); prefix.clear(); renderP.clear();
+    if (LR.marks) LR.marks.clear();
     els.flow.innerHTML = ''; els.flow.style.transform = '';
     secEls = []; LR.ink.setBook(null, []);
     $('#selbar').hidden = true;

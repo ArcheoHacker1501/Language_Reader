@@ -1,0 +1,287 @@
+{
+ "en": {
+  "forms": 7273,
+  "entries": 7366,
+  "self": 2377,
+  "bytes": 47862,
+  "sources": [
+   "lemmatization-lists",
+   "unimorph"
+  ],
+  "sha256": "9192f2f209ed5f68cb0297c4529fe79b9e8715dc629724c5854ac105ea9dc705"
+ },
+ "it": {
+  "forms": 13453,
+  "entries": 14049,
+  "self": 1837,
+  "bytes": 42402,
+  "sources": [
+   "lemmatization-lists",
+   "unimorph"
+  ],
+  "sha256": "cd75e9e9247ecad5c6c19102e6eae36d9203049bf1decfeb70f287e19efd54dd"
+ },
+ "de": {
+  "forms": 125693,
+  "entries": 133059,
+  "self": 60911,
+  "bytes": 505749,
+  "sources": [
+   "lemmatization-lists",
+   "unimorph"
+  ],
+  "sha256": "28b3138cb0dd61f2438d145ffb74f8f140e7f4f572b956cafbb2a733cab2860d"
+ },
+ "fr": {
+  "forms": 38997,
+  "entries": 39342,
+  "self": 545,
+  "bytes": 72601,
+  "sources": [
+   "lemmatization-lists",
+   "unimorph"
+  ],
+  "sha256": "3dcc04d214ef72acc452c222059544b7996267d9523dfaafcd79bf712b1d366f"
+ },
+ "es": {
+  "forms": 360343,
+  "entries": 361273,
+  "self": 449,
+  "bytes": 201191,
+  "sources": [
+   "lemmatization-lists",
+   "unimorph"
+  ],
+  "sha256": "c137bd8e77cb97dee5cd01d92d43f3c79b5ab4c90908ca4b33d0bf04fdb14120"
+ },
+ "pt": {
+  "forms": 44900,
+  "entries": 46325,
+  "self": 8654,
+  "bytes": 100040,
+  "sources": [
+   "lemmatization-lists",
+   "unimorph"
+  ],
+  "sha256": "0eb228cf46e65149f56e5ccc6e93aeece0fce15255f84c07fdb10bac8850295f"
+ },
+ "nl": {
+  "forms": 13357,
+  "entries": 13408,
+  "self": 12800,
+  "bytes": 80594,
+  "sources": [
+   "unimorph"
+  ],
+  "sha256": "b0d86749054f6438cfd5a7da359c26db5929929a07babe629f0dc9606bbdd1e9"
+ },
+ "ru": {
+  "forms": 11016,
+  "entries": 11349,
+  "self": 2948,
+  "bytes": 75628,
+  "sources": [
+   "lemmatization-lists",
+   "unimorph"
+  ],
+  "sha256": "3b0774c2f1907bb975d51ab04a52b41f7eb4a642234812802f472d98abada3f3"
+ },
+ "pl": {
+  "forms": 17583,
+  "entries": 17866,
+  "self": 9813,
+  "bytes": 97473,
+  "sources": [
+   "unimorph"
+  ],
+  "sha256": "a9dc4435faffcfdf3f3bc3fc00c94d72ce8084a3d7752bd06f9252303a258135"
+ },
+ "uk": {
+  "forms": 4903,
+  "entries": 5106,
+  "self": 821,
+  "bytes": 47349,
+  "sources": [
+   "lemmatization-lists",
+   "unimorph"
+  ],
+  "sha256": "2d49ba57469cd2cb2e5880cad979eaa40630603ea4fe38c05ce1ea9c0c1dc486"
+ },
+ "cs": {
+  "forms": 7217,
+  "entries": 7411,
+  "self": 2892,
+  "bytes": 58804,
+  "sources": [
+   "lemmatization-lists",
+   "unimorph"
+  ],
+  "sha256": "66c698d0ade63686717efd08115c91b0a7acbcaa6aae01f598b0947091354940"
+ },
+ "sv": {
+  "forms": 28508,
+  "entries": 29240,
+  "self": 11273,
+  "bytes": 102155,
+  "sources": [
+   "lemmatization-lists",
+   "unimorph"
+  ],
+  "sha256": "b85787521bf9e8c0ffcf6c72cea947198bd7b6362e7b485ec93a3e927b00dca4"
+ },
+ "da": {
+  "forms": 3321,
+  "entries": 3335,
+  "self": 2809,
+  "bytes": 33836,
+  "sources": [
+   "unimorph"
+  ],
+  "sha256": "a6ce3c60895e99068a9dd0ae3e70e5aba225b34a4924f9f53ccf6512e230e9e9"
+ },
+ "nb": {
+  "forms": 6010,
+  "entries": 6297,
+  "self": 2569,
+  "bytes": 35917,
+  "sources": [
+   "unimorph"
+  ],
+  "sha256": "cb1693cdd43a52dc905b13260c6a68c6e1964ff31c0bd1667d3f308ad977d517"
+ },
+ "fi": {
+  "forms": 210761,
+  "entries": 212891,
+  "self": 667,
+  "bytes": 400715,
+  "sources": [
+   "unimorph"
+  ],
+  "sha256": "e82f3b7e26c4710e29902a5efb2443f087351033815db3cb75d0bf4d502b1d37"
+ },
+ "el": {
+  "forms": 11049,
+  "entries": 11231,
+  "self": 4289,
+  "bytes": 83667,
+  "sources": [
+   "unimorph"
+  ],
+  "sha256": "f6f5f42772b14f6ca2deaa7aab72e5343828c209e775cdd4fa5a2a4e339fb284"
+ },
+ "hu": {
+  "forms": 183857,
+  "entries": 185276,
+  "self": 4290,
+  "bytes": 263819,
+  "sources": [
+   "lemmatization-lists",
+   "unimorph"
+  ],
+  "sha256": "f67ff606c1d9110cb5c56d76518bd16f7488d88c16256d64d44afe987aa77667"
+ },
+ "ro": {
+  "forms": 65904,
+  "entries": 66085,
+  "self": 6148,
+  "bytes": 165360,
+  "sources": [
+   "lemmatization-lists",
+   "unimorph"
+  ],
+  "sha256": "eeed5582e1160b068b7e539127f35320c2023bffdd8e2b5658e08d9e45ed9960"
+ },
+ "bg": {
+  "forms": 3080,
+  "entries": 3230,
+  "self": 431,
+  "bytes": 29881,
+  "sources": [
+   "lemmatization-lists",
+   "unimorph"
+  ],
+  "sha256": "aa7bf86a73bac92adbbe4b2a3e22eb7dee90e4d09c8b56d5ad311a9a83fe7267"
+ },
+ "hbs": {
+  "forms": 17564,
+  "entries": 17857,
+  "self": 1246,
+  "bytes": 197668,
+  "sources": [
+   "unimorph"
+  ],
+  "sha256": "3f36d9e7228d1d73d0fd93060239bde7717b2e5a56ffb264f5ece92dd3197c8b"
+ },
+ "ca": {
+  "forms": 15249,
+  "entries": 15604,
+  "self": 7338,
+  "bytes": 59155,
+  "sources": [
+   "lemmatization-lists",
+   "unimorph"
+  ],
+  "sha256": "e8fc5e207ab829fe7737a77da3308aa5da4a757e594d1b4bc47d304ae6e7a444"
+ },
+ "la": {
+  "forms": 40779,
+  "entries": 42575,
+  "self": 8582,
+  "bytes": 128961,
+  "sources": [
+   "unimorph"
+  ],
+  "sha256": "7270d7978ea4b913db1742e3e905dae23b8b871c9e78303435427e4954293469"
+ },
+ "ar": {
+  "forms": 19440,
+  "entries": 19834,
+  "self": 267,
+  "bytes": 169476,
+  "sources": [
+   "unimorph"
+  ],
+  "sha256": "8f5a86d46a1e61f87b905250cc06ec9a38b2782d03c6113b0d264e0ea7806ab9"
+ },
+ "he": {
+  "forms": 4384,
+  "entries": 4558,
+  "self": 73,
+  "bytes": 48603,
+  "sources": [
+   "unimorph"
+  ],
+  "sha256": "478b523bb10894b464b1fb569ded78b40a98f53d817dc3eb6b52734b9c1c4f16"
+ },
+ "fa": {
+  "forms": 1298,
+  "entries": 1379,
+  "self": 222,
+  "bytes": 13477,
+  "sources": [
+   "lemmatization-lists",
+   "unimorph"
+  ],
+  "sha256": "5e9a0b33f7e276225fa3782a74efb76c53908807c335589ece3bf901bda84747"
+ },
+ "hi": {
+  "forms": 691,
+  "entries": 693,
+  "self": 370,
+  "bytes": 5187,
+  "sources": [
+   "unimorph"
+  ],
+  "sha256": "7e3acb32b1ae3f9bd2e3a02fdedffad0c6ee5dd1cc51929e10555021a4571717"
+ },
+ "id": {
+  "forms": 33,
+  "entries": 33,
+  "self": 19,
+  "bytes": 728,
+  "sources": [
+   "unimorph"
+  ],
+  "sha256": "4063237254b490fe631613c1d48d20b7068184dcf8e5f794427b38b2535d898b"
+ }
+}

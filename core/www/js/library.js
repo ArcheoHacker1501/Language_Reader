@@ -6,12 +6,18 @@
   let coverUrls = [];
   const CLOTH = ['#22406e', '#1f5a4a', '#7a2a35', '#8a6a1c', '#3f4752', '#4a3470'];
 
+  let drawing = 0;
   async function render() {
+    // Several things ask for the shelf at once (a book was added, the saved words changed, the language changed).
+    // Everything is read first and the shelf is then drawn in one go by the latest request only: drawn by two
+    // at the same time, every book would stand there twice.
+    const my = ++drawing;
     const shelf = $('#shelf');
     const books = (await LR.db.all('books')).sort((a, b) => (b.opened || b.added) - (a.opened || a.added));
+    const words = await LR.vocab.all(), now = Date.now();
+    if (my !== drawing) return;
     coverUrls.forEach((u) => URL.revokeObjectURL(u)); coverUrls = [];
     shelf.innerHTML = '';
-    const words = await LR.vocab.all(), now = Date.now();
     $('#lib-empty').hidden = books.length > 0;
     shelf.hidden = books.length === 0;
     for (const b of books) {
@@ -20,7 +26,10 @@
       if (b.hasCover) {
         const img = h('img', { alt: '', draggable: 'false' });
         cover.appendChild(img);
-        LR.db.get('assets', [b.id, '\u0000cover']).then((row) => { if (row && row.blob) { const u = URL.createObjectURL(row.blob); coverUrls.push(u); img.src = u; } else genCover(cover, b); }).catch(() => genCover(cover, b));
+        LR.db.get('assets', [b.id, '\u0000cover']).then((row) => {
+          if (!cover.isConnected) return;      // the shelf was drawn again meanwhile
+          if (row && row.blob) { const u = URL.createObjectURL(row.blob); coverUrls.push(u); img.src = u; } else genCover(cover, b);
+        }).catch(() => genCover(cover, b));
       } else genCover(cover, b);
       const wc = LR.study.counts(words, b.id, now);
       const more = U.iconBtn('more', t('lib.more'), (e) => { e.stopPropagation(); bookMenu(b, wc); }, 'ghost sm');
@@ -39,7 +48,9 @@
   function genCover(cover, b) {
     cover.classList.add('gen');
     cover.style.setProperty('--cloth', CLOTH[parseInt(U.hash(b.title).slice(0, 4), 36) % CLOTH.length]);
-    cover.replaceChildren(h('span', { class: 'gc-title', lang: b.lang, dir: 'auto' }, b.title), b.author ? h('span', { class: 'gc-author', dir: 'auto' }, b.author) : null);
+    // (a missing author must not be handed to replaceChildren: it would be written out as "null")
+    cover.replaceChildren(h('span', { class: 'gc-title', lang: b.lang, dir: 'auto' }, b.title));
+    if (b.author) cover.appendChild(h('span', { class: 'gc-author', dir: 'auto' }, b.author));
   }
 
   function bookMenu(b, wc) {
@@ -73,6 +84,7 @@
   function errorMessage(e) {
     const code = e && e.code;
     const known = ['pdf-no-text', 'pdf-password', 'pdf-invalid', 'epub-drm', 'epub-invalid', 'epub-empty', 'unsupported'];
+    if (e && e.name === 'QuotaExceededError') return t('imp.err.storage');     // no room left on the device
     return t('imp.err.' + (known.includes(code) ? code : 'other'));
   }
 
@@ -95,9 +107,15 @@
         if (!askDetails && draft.lang) { const book = await LR.importer.save(draft, {}); settled = true; ov.close(); resolve(book); return; }
         const f = detailsForm({ title: draft.title, author: draft.author, lang: draft.lang, langHelp: draft.detected ? t('imp.langDetected', { lang: LR.langs.name(draft.detected) }) : t('imp.langHelp') });
         const stats = t('imp.stats', { words: Math.round(draft.chars / 6).toLocaleString(), chapters: draft.sections.filter((x) => !x.cont).length });
+        let storing = false;
         const go = async (openNow) => {
+          if (storing) return;                 // a second tap while the book is being stored must not store it again
           if (!f.lang.value) { f.lang.focus(); f.lang.classList.add('invalid'); return; }
-          const book = await LR.importer.save(draft, { title: f.title.value, author: f.author.value, lang: f.lang.value });
+          storing = true;
+          U.$$('.btn-row button', stage).forEach((b) => { b.disabled = true; });
+          let book;
+          try { book = await LR.importer.save(draft, { title: f.title.value, author: f.author.value, lang: f.lang.value }); }
+          catch (e) { failed(e); return; }
           settled = true; ov.close(); resolve(openNow ? Object.assign(book, { _open: true }) : book);
         };
         stage.replaceChildren(h('p', { class: 'imp-done', html: LR.icon('check', 18) + '<span>' + U.esc(stats) + '</span>' }), f.nodes[0], f.nodes[1], f.nodes[2],
@@ -105,11 +123,11 @@
             h('button', { class: 'sbtn', type: 'button', onclick: () => go(false) }, t('imp.addOnly')),
             h('button', { class: 'pbtn', type: 'button', onclick: () => go(true) }, t('imp.addOpen'))));
         setTimeout(() => { const b = stage.querySelector('.pbtn'); if (b) b.focus(); }, 30);
-      }).catch((e) => {
-        if (cancelled) return;
+      }).catch((e) => { if (!cancelled) failed(e); });
+      function failed(e) {
         console.warn('import failed', e);
         stage.replaceChildren(h('p', { class: 'imp-error' }, errorMessage(e)), h('div', { class: 'btn-row' }, h('button', { class: 'pbtn', type: 'button', onclick: () => ov.close() }, t('common.close'))));
-      });
+      }
     });
   }
 

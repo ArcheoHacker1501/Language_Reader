@@ -3,9 +3,12 @@
      (app/build.gradle, or build-apk.sh when building without Gradle). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Meanings and translations come from online services. Nothing else needs a permission:
-         books are chosen with the system file picker. -->
+    <!-- Meanings and translations come from online services. Books are chosen with the system file picker. -->
     <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Updating the app from inside (Settings → "Check for updates"): the new version is downloaded from the
+         project's releases and handed to the system installer, which asks for confirmation. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- Lets the app see the installed text-to-speech engine (Android 11+). -->
     <queries>

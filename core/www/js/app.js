@@ -4,7 +4,15 @@
   'use strict';
   const LR = root.LR, U = LR.util, $ = U.$, t = (k, v) => LR.t(k, v);
 
-  async function showLibrary() {
+  // Going to the shelf and opening a book wait for each other. Two quick taps (a cover tapped twice, "back" while a
+  // book is still being laid out, another book chosen at once) are carried out one after the other, so that the
+  // text, notes and bookmarks of two openings can never mix.
+  let nav = Promise.resolve();
+  const inTurn = (fn) => { const run = nav.then(fn, fn); nav = run.then(() => {}, () => {}); return run; };
+  const showLibrary = () => inTurn(showLibraryNow);
+  const openBook = (id) => inTurn(() => openBookNow(id));
+
+  async function showLibraryNow() {
     await LR.reader.close();
     $('#reader').hidden = true;
     $('#library').hidden = false;
@@ -12,8 +20,11 @@
     await LR.library.render();
   }
 
-  async function openBook(id) {
+  async function openBookNow(id) {
     try {
+      // the book is open already (the second of two taps on its cover): nothing to do
+      const open = LR.reader.book();
+      if (open && open.id === id && !$('#reader').hidden) return;
       $('#library').hidden = true;
       $('#reader').hidden = false;
       document.body.dataset.view = 'reader';
@@ -21,7 +32,7 @@
     } catch (e) {
       console.error(e);
       U.toast(t('reader.openFailed'), { error: true });
-      await showLibrary();
+      await showLibraryNow();
     }
   }
 
@@ -53,6 +64,7 @@
     await LR.settings.load();
     LR.i18n.setLang(LR.settings.get('ui') || 'en', true);
     try { await LR.offline.init(); } catch (e) { console.warn(e); }
+    try { await LR.dict.init(); } catch (e) { console.warn(e); }
     LR.ui.applyTheme();
     LR.reader.init(); LR.ink.init(); LR.card.init(); LR.library.init();
     document.body.dataset.platform = LR.platform.name;
@@ -62,6 +74,8 @@
     checkIncoming();
     // words saved before 3.0 are filed under their base form, once
     LR.vocab.migrate().then((n) => { if (n) U.toast(t('vocab.migrated', { n }), { ms: 7000 }); }).catch((e) => console.warn('saved words', e));
+    // a new version of the app? (asked once a day at most; can be switched off in the settings)
+    setTimeout(() => { LR.update.check(false).catch((e) => console.warn('update check', e)); }, 5000);
     // installed web app opened through "Open with" (File Handling API)
     if ('launchQueue' in root && root.launchQueue.setConsumer) {
       root.launchQueue.setConsumer(async (params) => {

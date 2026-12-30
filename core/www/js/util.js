@@ -3,7 +3,7 @@
 (function (root) {
   'use strict';
   const LR = root.LR = root.LR || {};
-  LR.version = '3.0.0';
+  LR.version = '4.0.0';
 
   const U = LR.util = {};
 

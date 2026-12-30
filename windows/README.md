@@ -12,6 +12,10 @@ The installer is not signed with a paid certificate, so Windows SmartScreen show
 
 Books and notes are kept in `%APPDATA%\Language Reader`; uninstalling the app leaves them there.
 
+**Updates (from 4.0).** *Settings → About → Check for updates*: the program downloads the new installer
+from the project's releases, checks it against the checksum GitHub publishes for the file and starts it.
+The new version is put over the old one and opens again; books and notes stay. See `updater.js`.
+
 **Better voices.** The app reads with the voices installed in Windows. To add one for the language
 you are learning: *Settings → Time & language → Speech → Add voices*. Without a matching voice the
 app falls back to a basic built-in one.

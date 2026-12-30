@@ -47,6 +47,7 @@ jobs:
         run: |
           diff windows/main.js macos/main.js
           diff windows/preload.js macos/preload.js
+          diff windows/updater.js macos/updater.js
       - name: The offline file list is up to date
         run: |
           node tools/gen-sw.js

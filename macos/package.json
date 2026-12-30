@@ -1,7 +1,7 @@
 {
   "name": "language-reader",
   "productName": "Language Reader",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "description": "Read books in the language you are learning: tap a word for its meaning in context.",
   "license": "GPL-3.0-or-later",
   "author": "Language Reader contributors",
@@ -26,6 +26,7 @@
     "files": [
       "main.js",
       "preload.js",
+      "updater.js",
       "package.json"
     ],
     "extraResources": [

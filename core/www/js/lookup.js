@@ -290,7 +290,8 @@
     const sl = LR.langs.get(q.src), tl = LR.langs.get(q.tgt);
     const S = sl ? sl.en : q.src, T = tl ? tl.en : q.tgt;
     const system = 'You are a careful bilingual dictionary for language learners. You answer with one JSON object and nothing else.';
-    const forms = base && base.known ? [base.lemma].concat(base.alts || []).filter(Boolean).slice(0, 5) : [];
+    // the word as written is offered on the card as a choice, but it is not a proposal of the analysis
+    const forms = base && base.known ? [base.lemma].concat((base.alts || []).filter((a) => a !== base.written)).filter(Boolean).slice(0, 5) : [];
     const user = [
       'Text language: ' + S + '. Explain in: ' + T + '.',
       'Sentence: ' + JSON.stringify(q.sentence),
@@ -430,6 +431,7 @@
     const baseP = (async () => {
       let b = null;
       if (!q.phrase && LR.lemma) { try { b = await LR.lemma.of(q); } catch (_) { b = null; } }
+      if (b && b.morph) res.morph = b.morph;
       if (b && !res.lemma) { res.lemma = b.lemma; res.pos = res.pos || b.pos; res.alts = (b.alts || []).slice(); res.known = !!b.known; }
       if (!res.lemma && !q.phrase) res.lemma = q.word;
       res.base = 'done';
@@ -452,6 +454,10 @@
       let items = [];
       if (useAI && res.engine === 'ai') {
         try { const m = await aiMeanings(lemma, q.src, q.tgt); items = m.meanings; if (m.pos && run === glossRun) res.pos = m.pos; } catch (_) { items = []; }
+      }
+      // a dictionary on this device that explains in the reader's language: its meanings are the dictionary translations
+      if (!items.length && LR.dict) {
+        try { const hit = await LR.dict.lookup(lemma, q.src, q.tgt); if (hit && LR.dict.code(hit.to) === LR.dict.code(q.tgt)) items = LR.dict.brief(hit, res.pos); } catch (_) { items = []; }
       }
       if (!items.length) { const g = await gloss(lemma); if (g && !sameWord(g, lemma)) items = [g]; }
       if (run !== glossRun || dead) return;
@@ -514,7 +520,24 @@
     /** Wiktionary: the entry of the base form. A word the device did not recognise is looked up as written. */
     const dict = async () => {
       const run = ++dictRun;
-      if (q.phrase || q.src === 'xx' || (root.navigator && navigator.onLine === false)) { res.dictState = 'none'; emit(); return; }
+      if (q.phrase || q.src === 'xx') { res.dictState = 'none'; emit(); return; }
+      // the dictionary kept on this device comes first: no connection needed
+      if (LR.dict) {
+        try {
+          const sure = res.known && !!res.lemma;
+          let hit = await LR.dict.lookup(sure ? res.lemma : q.word, q.src, q.tgt);
+          if (!hit && sure && !sameWord(res.lemma, q.word)) hit = await LR.dict.lookup(q.word, q.src, q.tgt);
+          if (run !== dictRun) return;
+          if (hit) {
+            res.dict = { term: hit.word, lemma: '', form: '', entries: hit.entries.slice(0, 4).map((e) => ({ pos: e.pos, defs: e.defs })), offline: true, to: hit.to };
+            res.dictState = 'done';
+            if (hit.entries[0] && !res.pos) res.pos = hit.entries[0].pos;
+            emit();
+            return;
+          }
+        } catch (e) { console.warn('dictionary on the device', e); }
+      }
+      if (root.navigator && navigator.onLine === false) { res.dictState = 'none'; emit(); return; }
       try {
         const sure = res.known && !!res.lemma;
         let d = await dictionary(sure ? res.lemma : q.word, q.src, sure);
@@ -559,15 +582,17 @@
         const b = await baseP;
         try {
           const a = await aiWord(q, b);
-          const forms = b && b.known ? [b.lemma].concat(b.alts || []) : [];
+          // the readings the device proposes; the word as written is only a choice for the reader and comes last
+          const forms = b && b.known ? [b.lemma].concat((b.alts || []).filter((f) => f !== b.written)) : [];
+          const others = (lemma) => forms.concat(b && b.written ? [b.written] : []).filter((f) => !sameWord(f, lemma));
           if (q.src === 'tr' && forms.length) {
             // the analyzer knows the word: the AI, which reads the sentence, chooses among its readings
             const hit = forms.find((f) => sameWord(f, a.lemma));
             res.lemma = hit || b.lemma;
-            res.alts = forms.filter((f) => !sameWord(f, res.lemma));
+            res.alts = others(res.lemma);
           } else if (a.lemma) {
             res.lemma = a.lemma; res.known = true;
-            res.alts = forms.filter((f) => !sameWord(f, a.lemma));
+            res.alts = others(a.lemma);
           }
           res.pos = a.pos || res.pos; res.note = a.note;
           res.dictT = { state: a.meanings.length ? 'done' : 'none', items: a.meanings };
@@ -628,7 +653,7 @@
     });
   }
 
-  async function clearCache() { memCache.clear(); await LR.db.clear('cache'); }
+  async function clearCache() { memCache.clear(); if (LR.offline && LR.offline.forget) LR.offline.forget(); await LR.db.clear('cache'); }
 
   LR.lookup = { word: lookupWord, sentence: translateSentence, aiTest, aiReady, aiConfig, AI_PRESETS, clearCache, _mtMarked: mtMarked, _dictionary: dictionary, _aiPrompt: aiPrompt, _tidy: tidyGloss };
 })(typeof window !== 'undefined' ? window : globalThis);

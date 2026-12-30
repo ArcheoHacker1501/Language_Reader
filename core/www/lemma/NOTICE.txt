@@ -55,3 +55,21 @@ Exported from Zemberek-NLP through its Python port:
                     (resources/ambiguity/model-compressed)
 
 Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
+
+
+3. alt/<code>.bin — other base forms of ambiguous words (new in version 4.0)
+----------------------------------------------------------------------------
+
+One file per language of section 1. For a written form that can belong to more than one dictionary
+word (Italian "stato": essere, stare, stato) these files list the base forms that the table of
+section 1 does not give. They were selected and packed by tools/lemma/build-alts.py from
+
+    - Lemmatization lists by Michal Měchura — https://github.com/michmech/lemmatization-lists
+      Open Database License (ODbL) 1.0
+    - UniMorph — https://unimorph.github.io/ , one repository per language at https://github.com/unimorph
+      Creative Commons Attribution-ShareAlike 3.0 Unported (CC BY-SA 3.0)
+
+and, to decide which words count as base forms, from the word lists of simplemma (section 1).
+Only pairs "written form -> base form" were taken; the grammatical labels were not.
+These files are an adaptation of the lists above and are offered under the same terms:
+ODbL 1.0 for what comes from the lemmatization lists, CC BY-SA 3.0 for what comes from UniMorph.

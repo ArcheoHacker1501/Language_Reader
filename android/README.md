@@ -14,6 +14,12 @@ Play Store like any other app).
    allow it, go back, and press **Install**.
 3. If Play Protect asks, choose **Install anyway**; it only means the app does not come from the Play Store.
 
+**Updates (from 4.0).** *Settings → About → Check for updates*: the app downloads the new APK from the
+project's releases, checks it (the checksum GitHub publishes, the same app, a higher version, the same
+signing key) and hands it to Android, which asks you to confirm. The first time Android also asks to
+allow Language Reader to install updates. Nothing is removed: books, notes and saved words stay.
+Never uninstall the app to update it: uninstalling deletes them.
+
 **Voices.** The app reads with the tablet's text-to-speech engine. To add a language:
 *Settings → Accessibility (or General management) → Text-to-speech → engine settings → Install voice data*.
 

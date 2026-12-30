@@ -44,9 +44,9 @@ proj_debug = dict(common, DEBUG_INFORMATION_FORMAT='dwarf', ENABLE_TESTABILITY='
 proj_release = dict(common, DEBUG_INFORMATION_FORMAT='"dwarf-with-dsym"', ENABLE_NS_ASSERTIONS='NO',
                     SWIFT_COMPILATION_MODE='wholemodule', SWIFT_OPTIMIZATION_LEVEL='"-O"', VALIDATE_PRODUCT='YES')
 target = {
-    'ASSETCATALOG_COMPILER_APPICON_NAME': 'AppIcon', 'CODE_SIGN_STYLE': 'Automatic', 'CURRENT_PROJECT_VERSION': '3',
+    'ASSETCATALOG_COMPILER_APPICON_NAME': 'AppIcon', 'CODE_SIGN_STYLE': 'Automatic', 'CURRENT_PROJECT_VERSION': '4',
     'DEVELOPMENT_TEAM': '""', 'GENERATE_INFOPLIST_FILE': 'NO', 'INFOPLIST_FILE': 'LanguageReader/Info.plist',
-    'LD_RUNPATH_SEARCH_PATHS': ['"$(inherited)"', '"@executable_path/Frameworks"'], 'MARKETING_VERSION': '3.0.0',
+    'LD_RUNPATH_SEARCH_PATHS': ['"$(inherited)"', '"@executable_path/Frameworks"'], 'MARKETING_VERSION': '4.0.0',
     'PRODUCT_BUNDLE_IDENTIFIER': 'app.languagereader', 'PRODUCT_NAME': '"$(TARGET_NAME)"',
     'SUPPORTS_MACCATALYST': 'NO', 'SWIFT_EMIT_LOC_STRINGS': 'YES', 'TARGETED_DEVICE_FAMILY': '"1,2"',
 }

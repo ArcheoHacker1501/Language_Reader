@@ -41,7 +41,7 @@
     { code: 'id', name: 'Bahasa Indonesia', en: 'Indonesian', bcp: 'id-ID', mm: 'id-ID' },
     { code: 'vi', name: 'Tiếng Việt', en: 'Vietnamese', bcp: 'vi-VN', mm: 'vi-VN' }
   ];
-  const BY = {};
+  const BY = Object.create(null);
   LIST.forEach((l) => { BY[l.code] = l; });
 
   const STOP = {

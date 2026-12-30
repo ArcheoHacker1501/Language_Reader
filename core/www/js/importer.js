@@ -143,11 +143,18 @@
       toc: draft.toc, hasCover: !!cover, pos: null
     };
     const rows = draft.sections.map((s, idx) => ({ bookId: id, idx, blocks: draft.blocks.slice(s.b0, s.b0 + s.n) }));
-    for (let i = 0; i < rows.length; i += 20) await LR.db.putMany('sections', rows.slice(i, i + 20));
     const assets = (draft.assets || []).map((a) => ({ bookId: id, path: a.path, blob: a.blob }));
     if (cover) assets.push({ bookId: id, path: '\u0000cover', blob: cover });
-    for (const a of assets) await LR.db.put('assets', a);
-    await LR.db.put('books', book);
+    try {
+      for (let i = 0; i < rows.length; i += 20) await LR.db.putMany('sections', rows.slice(i, i + 20));
+      for (const a of assets) await LR.db.put('assets', a);
+      await LR.db.put('books', book);
+    } catch (e) {
+      // the book did not go in whole (no room left, usually): what was written of it must not stay behind,
+      // where no shelf would ever show it and it would only take up room
+      try { await LR.db.delOfBook('sections', id); await LR.db.delOfBook('assets', id); } catch (_) { /* nothing more can be done */ }
+      throw e;
+    }
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
     LR.bus.emit('books-changed');
     return book;

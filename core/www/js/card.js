@@ -11,7 +11,23 @@
   const LR = root.LR, U = LR.util, $ = U.$, h = U.h, t = (k, v) => LR.t(k, v);
 
   /* ---------- saved words ---------- */
-  let vocab = null;
+  let vocab = null, reading = null;
+  /** The saved words, read from the storage once. Everyone who asks while they are being read waits for the
+   *  same reading: nobody is handed a list that is still empty. */
+  function loadVocab() {
+    if (vocab) return Promise.resolve(vocab);
+    if (!reading) {
+      const mine = reading = LR.db.all('vocab').then((rows) => {
+        const m = new Map();
+        rows.forEach((v) => m.set(vkey(v.lang, v.word), v));
+        if (reading === mine) { vocab = m; reading = null; }     // (not forgotten meanwhile: see forget())
+        return m;
+      }, (e) => { if (reading === mine) reading = null; throw e; });
+    }
+    return reading;
+  }
+  /** The list is read again the next time it is asked for (after a backup was restored, or the words were re-filed). */
+  function forgetVocab() { vocab = null; reading = null; }
   const vkey = (lang, word) => lang + '|' + String(word).toLocaleLowerCase();
   const sameWord = (a, b) => String(a || '').trim().toLocaleLowerCase() === String(b || '').trim().toLocaleLowerCase();
   /** Where a word stands in a sentence: the occurrence that stands alone, else the first one. */
@@ -32,13 +48,31 @@
    * They are filed under their base form; the form, the meaning in the sentence and the flashcard
    * history stay. A copy of the list as it was is kept (kv: vocab-before-3). Returns how many changed.
    */
+  const progress = (v) => (v.fc ? (v.fc.box || 0) * 1000 + (v.fc.seen || 0) : -1);
+  /** Two cards of one word become one: the one practised more stays and takes over what only the other one had. */
+  async function oneCard(a, b) {
+    const keep = progress(a) >= progress(b) ? a : b, drop = keep === a ? b : a;
+    if (!keep.bookId && drop.bookId) ['bookId', 'bookTitle', 'b', 'o'].forEach((f) => { if (drop[f] !== undefined) keep[f] = drop[f]; });
+    ['meaning', 'ctx', 'form', 'pos', 'sentence', 'sentenceT'].forEach((f) => { if (!keep[f] && drop[f]) keep[f] = drop[f]; });
+    keep.ts = Math.min(keep.ts || Date.now(), drop.ts || Date.now());
+    await LR.db.put('vocab', keep);
+    if (drop.id !== keep.id) await LR.db.del('vocab', drop.id);
+    return keep;
+  }
   async function migrate() {
     const all = await LR.db.all('vocab');
+    // One word stored twice (a backup of another device was restored here, and both had saved it): one card.
+    // Only one of the two was ever shown, and deleting it brought the other one back at the next start.
+    const byKey = new Map();
+    let joined = 0;
+    for (const v of all) {
+      if (!v || v.v !== 3 || !v.word) continue;
+      const k = vkey(v.lang, v.word), ex = byKey.get(k);
+      if (ex && ex.id !== v.id) { byKey.set(k, await oneCard(ex, v)); joined++; } else byKey.set(k, v);
+    }
     const old = all.filter((v) => v && v.word && v.v !== 3);
-    if (!old.length) return 0;
+    if (!old.length) { if (joined) { forgetVocab(); LR.bus.emit('vocab'); } return 0; }
     try { if ((await LR.db.get('kv', 'vocab-before-3')) === undefined) await LR.db.put('kv', { saved: Date.now(), words: all }, 'vocab-before-3'); } catch (e) { console.warn(e); }
-    const byKey = new Map(all.filter((v) => v && v.v === 3).map((v) => [vkey(v.lang, v.word), v]));
-    const progress = (v) => (v.fc ? (v.fc.box || 0) * 1000 + (v.fc.seen || 0) : -1);
     let n = 0;
     for (const v of old) {
       const form = String(v.word).trim(), phrase = /\s/.test(form);
@@ -60,29 +94,39 @@
         try { const g = LR.lookup._tidy(await LR.offline.alone(rec.word, rec.lang, rec.tgt), rec.word, rec.tgt); if (g && !sameWord(g, rec.word)) rec.meaning = g; } catch (_) { /* stays empty */ }
       }
       const k = vkey(rec.lang, rec.word), ex = byKey.get(k);
-      if (ex && ex.id !== rec.id) {
-        // two forms of one word: one card, the one practised more; nothing of the other is lost
-        const keep = progress(ex) >= progress(rec) ? ex : rec, drop = keep === ex ? rec : ex;
-        ['meaning', 'ctx', 'sentence', 'sentenceT', 'bookId', 'bookTitle'].forEach((f) => { if (!keep[f] && drop[f]) keep[f] = drop[f]; });
-        keep.ts = Math.min(keep.ts || Date.now(), drop.ts || Date.now());
-        await LR.db.put('vocab', keep);
-        await LR.db.del('vocab', drop.id);
-        byKey.set(k, keep);
-      } else { await LR.db.put('vocab', rec); byKey.set(k, rec); }
+      // two forms of one word: one card, the one practised more; nothing of the other is lost
+      if (ex && ex.id !== rec.id) byKey.set(k, await oneCard(ex, rec));
+      else { await LR.db.put('vocab', rec); byKey.set(k, rec); }
       n++;
     }
-    vocab = null;
+    forgetVocab();
     LR.bus.emit('vocab');
     return n;
   }
   LR.vocab = {
-    async load() { if (!vocab) { vocab = new Map(); (await LR.db.all('vocab')).forEach((v) => vocab.set(vkey(v.lang, v.word), v)); } return vocab; },
+    load: loadVocab,
     get: (lang, word) => (vocab ? vocab.get(vkey(lang, word)) || null : null),
-    async add(rec) { await LR.vocab.load(); rec.id = rec.id || U.uid(); rec.ts = rec.ts || Date.now(); vocab.set(vkey(rec.lang, rec.word), rec); await LR.db.put('vocab', rec); LR.bus.emit('vocab'); return rec; },
-    async update(rec) { await LR.vocab.load(); vocab.set(vkey(rec.lang, rec.word), rec); await LR.db.put('vocab', rec); LR.bus.emit('vocab'); return rec; },
-    async remove(rec) { await LR.vocab.load(); vocab.delete(vkey(rec.lang, rec.word)); await LR.db.del('vocab', rec.id); LR.bus.emit('vocab'); },
-    all: async () => Array.from((await LR.vocab.load()).values()).sort((a, b) => b.ts - a.ts),
-    reset() { vocab = null; },
+    async add(rec) { const m = await loadVocab(); rec.id = rec.id || U.uid(); rec.ts = rec.ts || Date.now(); m.set(vkey(rec.lang, rec.word), rec); await LR.db.put('vocab', rec); LR.bus.emit('vocab'); return rec; },
+    async update(rec) { const m = await loadVocab(); m.set(vkey(rec.lang, rec.word), rec); await LR.db.put('vocab', rec); LR.bus.emit('vocab'); return rec; },
+    async remove(rec) { const m = await loadVocab(); m.delete(vkey(rec.lang, rec.word)); await LR.db.del('vocab', rec.id); LR.bus.emit('vocab'); },
+    /** Change a saved word by hand. Returns false when the new base form is taken by another saved word. */
+    async edit(rec, fields) {
+      const m = await loadVocab();
+      const word = String(fields.word === undefined ? rec.word : fields.word).trim();
+      if (!word) return false;
+      const other = m.get(vkey(rec.lang, word));
+      if (other && other.id !== rec.id) return false;
+      m.delete(vkey(rec.lang, rec.word));
+      rec.word = word;
+      ['meaning', 'ctx'].forEach((f) => { if (fields[f] !== undefined) rec[f] = String(fields[f]).trim(); });
+      rec.edited = Date.now();
+      m.set(vkey(rec.lang, rec.word), rec);
+      await LR.db.put('vocab', rec);
+      LR.bus.emit('vocab');
+      return true;
+    },
+    all: async () => Array.from((await loadVocab()).values()).sort((a, b) => b.ts - a.ts),
+    reset: forgetVocab,
     /** One conversion at a time; safe to call again (after a backup was restored). */
     migrate() { if (!migrating) migrating = migrate().finally(() => { migrating = null; }); return migrating; },
     findIn,
@@ -100,10 +144,12 @@
     else U.toast(t(LR.platform.name === 'electron' ? 'tts.noneDesktop' : 'tts.none', { lang: name }), { error: true, ms: 7000 });
   }
   function speak(text, btn) {
+    if (!ctx) return;
+    const lang = ctx.book.lang;      // kept: the card may be closed before the voice answers
     if (btn) btn.classList.add('busy');
-    LR.tts.speak(text, ctx.book.lang).then((engine) => {
-      if (engine === 'espeak' && !LR.settings.get('seenEspeakHint')) { LR.settings.set('seenEspeakHint', true); U.toast(t('tts.basic', { lang: LR.langs.name(ctx.book.lang) }), { ms: 7000 }); }
-    }).catch((e) => speechError(e, ctx.book.lang)).finally(() => { if (btn) btn.classList.remove('busy'); });
+    LR.tts.speak(text, lang).then((engine) => {
+      if (engine === 'espeak' && !LR.settings.get('seenEspeakHint')) { LR.settings.set('seenEspeakHint', true); U.toast(t('tts.basic', { lang: LR.langs.name(lang) }), { ms: 7000 }); }
+    }).catch((e) => speechError(e, lang)).finally(() => { if (btn) btn.classList.remove('busy'); });
   }
 
   function drawMarks() {
@@ -220,10 +266,18 @@
 
     /* the dictionary: the base form and its translations come first */
     const dictBox = h('div', { class: 'c-dict' });
+    // how the word is built (Turkish): ev + ler (plural) + imiz (our) + den (from)
+    const mp = res && !ctx.phrase && res.morph && (res.morph[base] || null);
+    if (mp && mp.length > 1 && LR.settings.get('morph') !== false) {
+      const name = (m) => { const k = 'tm.' + m, x = t(k); return x === k ? m : x; };
+      dictBox.append(h('div', { class: 'c-morph', role: 'group', 'aria-label': t('card.madeOf') },
+        h('span', { class: 'c-alts-label' }, t('card.madeOf')),
+        mp.map((p, i) => h('span', { class: 'mpart' + (i ? '' : ' stem') }, p.x ? h('b', { lang }, (i ? '-' : '') + p.x) : null, i ? h('i', null, name(p.m)) : null))));
+    }
     if (res && !ctx.phrase) {
       if (res.alts && res.alts.length) {
         dictBox.append(h('div', { class: 'c-alts' }, h('span', { class: 'c-alts-label' }, t('card.otherBase')),
-          res.alts.slice(0, 5).map((a) => h('button', { class: 'chip', type: 'button', lang, title: t('card.useBase', { word: a }), onclick: () => { if (job) job.rebase(a); } }, a))));
+          res.alts.slice(0, 6).map((a) => h('button', { class: 'chip', type: 'button', lang, title: t('card.useBase', { word: a }), onclick: () => { if (job) job.rebase(a); } }, a))));
       }
       const dt = res.dictT, d = res.dict;
       const label = h('div', { class: 'c-label' }, t('card.dictOf'), differs ? h('span', { class: 'c-of', lang }, base) : null);
@@ -231,14 +285,14 @@
       else if (dt.items.length) dictBox.append(label, h('ol', { class: 'c-list c-dictlist', lang: tgt, dir: 'auto' }, dt.items.map((m) => h('li', null, m))));
       if (d) {
         if (dt.state !== 'loading' && !dt.items.length) dictBox.append(label);
-        if (tgt !== 'en') dictBox.append(h('div', { class: 'c-label sub' }, t('card.dictionaryEn')));
+        if (tgt !== 'en' && !(d.offline && d.to !== 'en')) dictBox.append(h('div', { class: 'c-label sub' }, t('card.dictionaryEn')));
         if (d.form) dictBox.append(h('p', { class: 'c-form' }, d.form));
         else if (d.approx) dictBox.append(h('p', { class: 'c-form' }, t('card.closest', { word: d.term })));
         d.entries.slice(0, 3).forEach((en) => {
-          dictBox.append(h('div', { class: 'c-pos' }, d.lemma && !sameWord(d.lemma, base) ? h('span', { lang }, d.lemma + ' ') : null, h('i', null, en.pos)));
-          dictBox.append(h('ol', { class: 'c-list', lang: 'en' }, en.defs.slice(0, 5).map((x) => h('li', null, x))));
+          dictBox.append(h('div', { class: 'c-pos' }, d.lemma && !sameWord(d.lemma, base) ? h('span', { lang }, d.lemma + ' ') : null, h('i', null, posLabel(en.pos))));
+          dictBox.append(h('ol', { class: 'c-list', lang: d.offline ? d.to : 'en' }, en.defs.slice(0, 5).map((x) => h('li', null, x))));
         });
-        dictBox.append(h('p', { class: 'c-src' }, 'Wiktionary, CC BY-SA'));
+        dictBox.append(h('p', { class: 'c-src' }, 'Wiktionary, CC BY-SA' + (d.offline ? ' · ' + t('card.onDevice') : '')));
       } else if (res.dictState === 'loading' && res.engine === 'free' && dt.state !== 'loading') dictBox.append(h('div', { class: 'skel short' }));
       else if (dt.state === 'none' && res.dictState !== 'loading' && res.settled) dictBox.append(label, h('div', { class: 'c-none' }, t('card.noDict')));
     }
@@ -279,17 +333,21 @@
     /* highlight controls */
     const foot = h('div', { class: 'c-foot' });
     const cur = ctx.highlight;
+    // `mine`: the card these buttons belong to. While a change is being stored the card may be closed or
+    // another word opened; the change then belongs to the old card, and the new one is left alone.
+    const mine = ctx;
+    const again = () => { if (ctx === mine) { render(); drawMarks(); } };
     LR.reader.HL_COLORS.forEach((col) => foot.appendChild(h('button', { class: 'dot hl-' + col + (cur && cur.color === col ? ' on' : ''), type: 'button', title: t('hl.' + col), 'aria-label': t('hl.' + col), onclick: async () => {
-      if (cur) { await ctx.onRecolor(cur.id, col); cur.color = col; }
-      else ctx.highlight = await ctx.onHighlight(col, false);
-      render(); drawMarks();
+      if (cur) { await mine.onRecolor(cur.id, col); cur.color = col; }
+      else mine.highlight = await mine.onHighlight(col, false);
+      again();
     } })));
-    if (cur) foot.appendChild(h('button', { class: 'lbtn', type: 'button', onclick: async () => { await ctx.onRemoveHighlight(cur.id); ctx.highlight = null; render(); drawMarks(); } }, t('card.removeHighlight')));
-    else foot.appendChild(h('button', { class: 'lbtn', type: 'button', onclick: async () => { ctx.highlight = await ctx.onHighlight('yellow', true); render(); drawMarks(); } }, t('card.highlightSentence')));
+    if (cur) foot.appendChild(h('button', { class: 'lbtn', type: 'button', onclick: async () => { await mine.onRemoveHighlight(cur.id); mine.highlight = null; again(); } }, t('card.removeHighlight')));
+    else foot.appendChild(h('button', { class: 'lbtn', type: 'button', onclick: async () => { mine.highlight = await mine.onHighlight('yellow', true); again(); } }, t('card.highlightSentence')));
     if (cur) {
       const ta = h('textarea', { class: 'c-noteinput', rows: '2', placeholder: t('card.notePlaceholder'), 'aria-label': t('card.notePlaceholder') });
       ta.value = cur.note || '';
-      ta.addEventListener('change', () => { cur.note = ta.value.trim(); ctx.onNote(cur.id, cur.note); });
+      ta.addEventListener('change', () => { cur.note = ta.value.trim(); mine.onNote(cur.id, cur.note); });
       foot.appendChild(ta);
     }
 
@@ -324,15 +382,15 @@
     const mine = ctx, j = job;
     if (j && j.ready) { try { await j.ready; } catch (_) { /* saved as written */ } }   // the base form is found in a moment
     if (!ctx || ctx !== mine) return;
-    const base = baseForm();
-    const ex = LR.vocab.get(ctx.book.lang, base);
-    if (ex) { await LR.vocab.remove(ex); if (ex.id === savedId) savedId = null; U.toast(t('card.unsaved')); }
+    const base = baseForm(), written = mine.word.word;
+    const ex = LR.vocab.get(mine.book.lang, base);
+    if (ex) { await LR.vocab.remove(ex); if (ctx === mine && ex.id === savedId) savedId = null; U.toast(t('card.unsaved')); }
     else {
       const rec = await LR.vocab.add(snapshot());
-      savedId = rec.id;
-      U.toast(sameWord(base, ctx.word.word) ? t('card.saved') : t('card.savedAs', { word: base }));
+      if (ctx === mine) savedId = rec.id;       // the card may have been closed while the word was being stored
+      U.toast(sameWord(base, written) ? t('card.saved') : t('card.savedAs', { word: base }));
     }
-    render();
+    if (ctx === mine) render();
   }
 
   function open(c) {

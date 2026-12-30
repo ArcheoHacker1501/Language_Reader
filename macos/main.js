@@ -12,9 +12,11 @@
  */
 'use strict';
 
-const { app, BrowserWindow, Menu, ipcMain, protocol, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, net, protocol, session, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
+const { spawn } = require('node:child_process');
+const updater = require('./updater');
 
 const ORIGIN = 'app://reader';
 // Packaged: the web app is copied next to the program (resources/www). From source: core/www.
@@ -176,6 +178,37 @@ if (!app.requestSingleInstanceLock()) {
       const list = incomingNew;
       incomingNew = [];
       return list;
+    });
+
+    // Updating from inside the app (Windows): see updater.js. The page sends no address: all of it is decided here.
+    let updating = false;
+    ipcMain.handle('lr:update-install', async (event) => {
+      if (!fromApp(event)) return { error: 'refused' };
+      if (process.platform !== 'win32' || !app.isPackaged) return { error: 'unsupported' };
+      if (updating) return { error: 'busy' };
+      updating = true;
+      try {
+        const done = await updater.run({
+          apiUrl: updater.apiFromConfig(path.join(WWW, 'js', 'config.js')),
+          current: app.getVersion(),
+          dir: path.join(app.getPath('temp'), 'Language-Reader-Update'),
+          fetchFn: (url, init) => net.fetch(url, init),          // the network of the program itself: follows the system's proxy settings
+          onProgress: (pct) => { try { if (!event.sender.isDestroyed()) event.sender.send('lr:update-progress', pct); } catch (_) { /* window closed */ } },
+          // The installer runs on its own, apart from this program; a file that cannot be started is reported, not
+          // thrown. "--updated" tells it that this is an update: it waits for the program to close instead of asking
+          // to close it, leaves the shortcuts as they are, and starts the new version when it is done.
+          start: (file) => new Promise((resolve, reject) => {
+            const child = spawn(file, ['--updated'], { detached: true, stdio: 'ignore' });
+            child.once('error', reject);
+            child.once('spawn', () => { child.unref(); resolve(); });
+          })
+        });
+        setTimeout(() => app.quit(), 800);          // the installer waits for the app to close, then puts the new version in place
+        return { ok: true, version: done.version };
+      } catch (e) {
+        updating = false;
+        return { error: (e && e.code) || 'failed' };
+      }
     });
 
     addIncoming(process.argv.slice(1));
