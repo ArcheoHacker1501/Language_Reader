@@ -38,18 +38,6 @@ Earlier versions are on the [releases page](https://github.com/ArcheoHacker1501/
   *gitmek*, *andavano* as *andare*, *Häuser* as *Haus*. One flashcard per word, with the dictionary
   meaning first and the form and meaning met in the book last. Turkish is analysed on the device,
   sentence by sentence; 28 more languages use word lists that come with the app. No connection needed.
-- **New in 4.0.**
-  - *Saved words in the text:* every form of a word you saved is marked with a dotted line while you read.
-  - *Ambiguous words:* when a form belongs to more than one dictionary word (*stato*: essere, stare,
-    stato), the card offers the others and the word as written; one tap changes the base form.
-    A saved word can also be corrected by hand.
-  - *How a Turkish word is built:* *evlerimizden* = ev + ler (plural) + imiz (our) + den (from).
-  - *Flashcards the other way round* (from the meaning to the word), *statistics* (words per book,
-    learned words, days in a row) and a ready *Anki deck* (.apkg) with the sentence and the word marked.
-  - *Dictionaries without a connection:* the Wiktionary entries of a language can be downloaded once
-    and are then read on the device.
-  - *Updates from inside the app:* on Windows and Android the app finds a new version, downloads it,
-    checks it and installs it over the old one. Books, notes and saved words stay.
 
 ## Where the meanings come from
 
