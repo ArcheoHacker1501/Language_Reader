@@ -10,7 +10,7 @@ bookmarks and collect the words you want to remember. It is made for Android tab
 and for Windows, works in any modern browser, and has experimental macOS and iOS versions.
 Your books stay on your device.
 
-**Download version 4.0.0** — click the file for your system and the download starts:
+**TO INSTALL: Download version 4.0.0** — click the file for your system and the download starts:
 
 - **Windows:** [Language-Reader-Setup-4.0.0.exe](https://github.com/ArcheoHacker1501/Language_Reader/releases/download/Language_Reader_4.0.0/Language-Reader-Setup-4.0.0.exe)
 - **Android:** [Language-Reader-4.0.0.apk](https://github.com/ArcheoHacker1501/Language_Reader/releases/download/Language_Reader_4.0.0/Language-Reader-4.0.0.apk)
