@@ -21,6 +21,13 @@ Your books stay on your device.
 
 Earlier versions are on the [releases page](https://github.com/ArcheoHacker1501/Language_Reader/releases).
 
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/screenshots/word-card.png" alt="A Turkish story with the card of a tapped word"><br>Tap a word: its base form, how it is built, what the dictionary says and what it means in this sentence. The translation of the sentence stays hidden…</td>
+<td width="50%" valign="top"><img src="docs/screenshots/translation.png" alt="The same card with the translation of the sentence shown"><br>…until you ask for it.</td>
+</tr>
+</table>
+
 ## What it does
 
 - **Your own books.** PDF and EPUB files are turned into a book on the device: chapters, table of
@@ -38,6 +45,21 @@ Earlier versions are on the [releases page](https://github.com/ArcheoHacker1501/
   *gitmek*, *andavano* as *andare*, *Häuser* as *Haus*. One flashcard per word, with the dictionary
   meaning first and the form and meaning met in the book last. Turkish is analysed on the device,
   sentence by sentence; 28 more languages use word lists that come with the app. No connection needed.
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/screenshots/library.png" alt="The shelf with books in several languages"><br>Your books, each with its language and how far you have read.</td>
+<td width="50%" valign="top"><img src="docs/screenshots/annotate.png" alt="A page with highlights and pen marks"><br>Highlight sentences and write on the page with a pen.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/screenshots/saved-words.png" alt="The list of saved words"><br>Saved words, in their base form, with the sentence they come from. They export to Quizlet and Anki.</td>
+<td width="50%" valign="top"><img src="docs/screenshots/flashcards.png" alt="A flashcard with its answer"><br>Flashcards made from your saved words.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/screenshots/statistics.png" alt="The statistics panel"><br>Statistics: words learned, days in a row, answers per day.</td>
+<td width="50%" valign="top"><img src="docs/screenshots/offline.png" alt="The settings with the language packs"><br>Language packs to download once, for translations without a connection.</td>
+</tr>
+</table>
 
 ## Where the meanings come from
 
