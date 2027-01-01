@@ -21,6 +21,10 @@ Your books stay on your device.
 
 Earlier versions are on the [releases page](https://github.com/ArcheoHacker1501/Language_Reader/releases).
 
+
+
+
+
 <table>
 <tr>
 <td width="50%" valign="top"><img src="docs/screenshots/word-card.png" alt="A Turkish story with the card of a tapped word"><br>Tap a word: its base form, how it is built, what the dictionary says and what it means in this sentence. The translation of the sentence stays hidden…</td>
