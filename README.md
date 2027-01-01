@@ -22,7 +22,7 @@ Your books stay on your device.
 Earlier versions are on the [releases page](https://github.com/ArcheoHacker1501/Language_Reader/releases).
 
 
-
+-------
 
 
 <table>
