@@ -21,6 +21,9 @@ Your books stay on your device.
 
 Earlier versions are on the [releases page](https://github.com/ArcheoHacker1501/Language_Reader/releases).
 
+-------
+
+You can find some **reading samples** (in Turkish) in the **[Reading_Sample](https://github.com/ArcheoHacker1501/Language_Reader/tree/main/Sample_Readings)s** folder. 
 
 -------
 
