@@ -2,7 +2,7 @@
 
 **A free, open-source reading app for learning languages from real books.**
 
-Language Reader turns any PDF or EPUB into a book you can study from. Open a novel in Turkish,
+Language Reader turns any PDF or EPUB into a book you can study from. Open a text file in Turkish,
 German, French, Spanish, Italian, English or another of 33 languages, tap a word to see what it
 means **in that sentence**, listen to how it sounds, and uncover the translation of the whole
 sentence only when you want to check yourself. Highlight, write on the page with a pen, keep
