@@ -23,7 +23,7 @@ Earlier versions are on the [releases page](https://github.com/ArcheoHacker1501/
 
 -------
 
-You can find some **reading samples** (in Turkish) in the **[Reading_Sample](https://github.com/ArcheoHacker1501/Language_Reader/tree/main/Sample_Readings)s** folder. 
+You can find some **reading samples** (in Turkish) in the **[Reading_Samples](https://github.com/ArcheoHacker1501/Language_Reader/tree/main/Sample_Readings)** folder. 
 
 -------
 
